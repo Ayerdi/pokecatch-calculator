@@ -10,6 +10,7 @@ import { variantOf, withSub } from './core/subs.ts';
 import type { BestTeam, Conditions, Game, Member, Meta, Phase, RunStats, Slot, Sub } from './core/types.ts';
 import { Art, Types } from './ui/art.tsx';
 import { BestTeams } from './ui/BestTeams.tsx';
+import { Changelog, VERSION } from './ui/Changelog.tsx';
 import { Compare, Library, type SavedTeam } from './ui/Extras.tsx';
 import { MyPc } from './ui/MyPc.tsx';
 import { MyTeamSearch, NatureSearch, Swaps } from './ui/Search.tsx';
@@ -57,12 +58,13 @@ export function Root() {
   return <App {...data} />;
 }
 
-type Route = 'simular' | 'equipos' | 'pc' | 'metodo';
+type Route = 'simular' | 'equipos' | 'pc' | 'metodo' | 'novedades';
+const PAGES: Route[] = ['equipos', 'pc', 'metodo', 'novedades'];
 const NAV: [Route, string][] = [['simular', 'Simular'], ['equipos', 'Mejores equipos'], ['pc', 'Mis Pokémon'], ['metodo', 'Cómo se calcula']];
-/** #/?jefe=…  ·  #/equipos  ·  #/pc  ·  #/metodo */
+/** #/?jefe=…  ·  #/equipos  ·  #/pc  ·  #/metodo  ·  #/novedades */
 function readHash(): { route: Route; query: string } {
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
-  return { route: path === 'equipos' || path === 'pc' || path === 'metodo' ? path : 'simular', query };
+  return { route: PAGES.find(p => p === path) ?? 'simular', query };
 }
 
 function App({ game, meta, best, dex }: Data) {
@@ -241,6 +243,7 @@ function App({ game, meta, best, dex }: Data) {
           setMineRequest(n => n + 1);
           location.hash = `#/?${encodeState(next, game)}`;
         }} />}
+      {route === 'novedades' && <Changelog />}
       {route === 'metodo' && <Method meta={meta} />}
       {route === 'simular' && (
         <main id="main" tabIndex={-1}>
@@ -327,6 +330,7 @@ function App({ game, meta, best, dex }: Data) {
         </main>
       )}
       <footer className="foot">
+        <p>Calculadora {VERSION}. <a href="#/novedades">Novedades</a></p>
         <p>Datos de PokéCatch {meta.gameVersion} (build {meta.gameBuild}). Es una simulación, no una promesa: en el juego puedes tener mejor o peor suerte.</p>
         <p>Hecho por aficionados, sin relación con PokéCatch ni con Nintendo. <a href="https://github.com/Ayerdi/pokecatch-calculator">Código en GitHub</a></p>
       </footer>

@@ -131,6 +131,8 @@ npm test
 
 La importación se detiene sin tocar nada si el motor de origen no incluye la regla de precisión. Con `--engine=/otra/ruta` puedes coger el motor de otra copia del Lab. Si cambian el motor o los datos, las mediciones y las búsquedas anteriores no valen y hay que repetirlas.
 
+Qué ha cambiado en cada versión: [CHANGELOG.md](CHANGELOG.md). Para tocar el código, lee antes [AGENTS.md](AGENTS.md).
+
 ## Licencia
 
 El código es MIT. Pokémon y sus personajes son de Nintendo, Game Freak y The Pokémon Company. Es un proyecto de aficionados, sin relación con ellos ni con PokéCatch.

@@ -359,6 +359,11 @@ async function mobile() {
   await shot(page, 'movil-mejores', false);
   await page.goto(`${URL_}#/metodo`);
   await noOverflow(page, 'metodo');
+  await page.getByRole('link', { name: 'Novedades' }).click();
+  await page.getByRole('heading', { name: 'Novedades' }).waitFor();
+  assert.ok(await page.locator('.prose section').count() > 5);
+  await noOverflow(page, 'novedades');
+  await shot(page, 'movil-novedades', false);
   step('móvil sin desbordes');
   await page.context().close();
 }

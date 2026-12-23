@@ -1,0 +1,45 @@
+# Novedades
+
+Lo que cambia para quien usa la calculadora. La web enseña este mismo archivo en «Novedades».
+
+## 1.7 · 23 de diciembre de 2026
+
+- **Novedades:** esta página, con enlace al pie de la web.
+
+## 1.6 · 23 de diciembre de 2026
+
+- **A quién subir:** si tu mejor equipo gana menos del 99 %, te dice a cuál de los tuyos subir de rango, en qué orden y a cuánto llegas con cada uno.
+- **Elegir jefe nada más importar:** en «Mis Pokémon» eliges a quién quieres ganar y la búsqueda arranca sola.
+- **Rango y naturaleza a la vista:** en tu lista, en las tarjetas del equipo y en tus mejores equipos.
+- **Tu lista completa:** salen todos tus Pokémon, con buscador.
+
+## 1.5 · 23 de diciembre de 2026
+
+- **Mis Pokémon:** trae tu partida con un botón de marcadores o pegándola, con nivel, rango, Shinydex, naturaleza y vetos. No sale de tu navegador.
+- **Buscar mi mejor equipo:** los seis de los tuyos que más ganan al jefe que elijas.
+- **Solo mis Pokémon:** los cambios recomendados pueden salir solo de lo que tienes.
+- **Mejores equipos:** marca los que te faltan y carga el equipo con tus copias si los tienes todos.
+
+## 1.4 · 23 de diciembre de 2026
+
+- **¿Te falta alguno?:** con quién sustituir a cada Pokémon de los equipos recomendados y cuánto pierdes.
+
+## 1.3 · 23 de diciembre de 2026
+
+- **Equipos nuevos contra los 60 jefes**, buscados con naturalezas. 55 ganan más del 99,9 %.
+- **Simulaciones unas 30 veces más rápidas**, con el mismo resultado combate a combate. Ahora se simulan 10.000 de entrada.
+- **Recomendaciones más exigentes:** solo propone un cambio si la mejora es clara en 10.000 combates.
+- **Aviso de versión:** te lo dice si el juego se ha actualizado y aún no lo hemos revisado.
+
+## 1.2 · 23 de diciembre de 2026
+
+- **Corrección:** después de fallar un ataque, el siguiente acierta seguro, como en el juego. Sin esa regla, algunos porcentajes salían inflados.
+
+## 1.1 · 23 de diciembre de 2026
+
+- **Naturalezas:** se buscan para el que entra en un cambio y para el equipo entero. Salen también en enlaces y tarjetas.
+- **Recomiéndame un cambio:** te dice a quién quitar, a quién meter y cuánto subes.
+
+## 1.0 · 23 de diciembre de 2026
+
+- Simulador contra los 52 jefes de Élite y las 8 incursiones Mega, comparación de equipos, mejores equipos, enlace para compartir y tarjeta PNG.

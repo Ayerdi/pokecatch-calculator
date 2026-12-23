@@ -86,3 +86,10 @@ test('los equipos publicados son legales y están medidos con este motor', () =>
     assert.ok(Math.abs(t.measured.wins / t.measured.trials - t.search.wins / t.search.trials) < 0.02, `no cuadra: ${t.bossId}`);
   }
 });
+
+test('la versión de package.json es la última del changelog', () => {
+  const root = (f: string) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const releases = [...root('CHANGELOG.md').matchAll(/^## (\d+\.\d+) · \d+ de [a-z]+ de \d{4}$/gm)].map(m => m[1]);
+  assert.equal(JSON.parse(root('package.json')).version, `${releases[0]}.0`);
+  assert.equal(releases.length, root('CHANGELOG.md').match(/^## /gm)!.length);
+});
