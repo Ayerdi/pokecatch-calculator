@@ -2,7 +2,7 @@ import type { Conditions, Game, Member, Meta, RunStats, Species } from './types.
 import { num, pct, rate, wilson } from './stats.ts';
 import { artUrls } from '../ui/art.tsx';
 import { tally } from '../ui/bits.tsx';
-import { modifiers, PHASE, STAGE, WEATHER } from '../ui/labels.ts';
+import { modifiers, natureLabel, PHASE, STAGE, WEATHER } from '../ui/labels.ts';
 
 export const POSTER = { width: 1200, height: 1500, scale: 1.5 };
 export interface PosterInput {
@@ -145,21 +145,25 @@ export async function drawPoster(input: PosterInput): Promise<HTMLCanvasElement>
     const x = 64 + col * i;
     const mid = x + col / 2;
     const art = teamArt[i];
-    if (art) image(art, x + 9, 1058, col - 18);
+    if (art) image(art, x + 14, 1046, col - 28);
     let ns = 25;
     let nl: string[];
     do { nl = wrap(s.name, `650 ${ns}px ${SANS}`, col - 12); ns--; } while ((nl.length > 2 || !fits(nl, col - 12)) && ns > 14);
     ns++;
-    nl.forEach((l, k) => text(l, mid, 1256 + k * (ns + 4), `650 ${ns}px ${SANS}`, c.ink, 'center'));
+    nl.forEach((l, k) => text(l, mid, 1232 + k * (ns + 4), `650 ${ns}px ${SANS}`, c.ink, 'center'));
     const m = team[i];
     const tags = [m.shiny ? `✦ +${Math.round(m.bonus * 100)} %` : 'Sin shiny', ...(m.rank !== 5 ? [`${m.rank} ★`] : [])].join(' · ');
-    text(tags, mid, 1318, `500 20px ${SANS}`, c.soft, 'center');
+    text(tags, mid, 1292, `500 20px ${SANS}`, c.soft, 'center');
+    let size = 19;
+    const nature = m.nature ? natureLabel(m.nature) : 'Naturaleza neutra';
+    do { size--; g.font = `550 ${size}px ${SANS}`; } while (g.measureText(nature).width > col - 8 && size > 12);
+    text(nature, mid, 1320, `550 ${size}px ${SANS}`, m.nature ? c.accent : c.soft, 'center');
     const bw = col - 40;
     g.fillStyle = c.rule;
-    g.fillRect(x + 20, 1342, bw, 8);
+    g.fillRect(x + 20, 1346, bw, 8);
     g.fillStyle = c.accent;
-    g.fillRect(x + 20, 1342, bw * (run.members[i].dealt / top), 8);
-    text(`${pct(run.members[i].dealt / total, 0)} del daño`, mid, 1380, `500 19px ${SANS}`, c.ink, 'center');
+    g.fillRect(x + 20, 1346, bw * (run.members[i].dealt / top), 8);
+    text(`${pct(run.members[i].dealt / total, 0)} del daño`, mid, 1384, `500 19px ${SANS}`, c.ink, 'center');
   });
 
   line(1418);

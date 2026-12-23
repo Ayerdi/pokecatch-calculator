@@ -18,6 +18,12 @@ async function open(hash: string, options: Parameters<typeof browser.newContext>
   const page = await ctx.newPage();
   page.on('console', m => { if (['error', 'warning'].includes(m.type())) problems.push(m.text()); });
   page.on('pageerror', e => problems.push(String(e)));
+  // Guarda lo que se escribe en la tarjeta para comprobar su contenido.
+  await page.addInitScript(() => {
+    const drawn: string[] = (window as any).drawn = [];
+    const { fillText } = CanvasRenderingContext2D.prototype;
+    CanvasRenderingContext2D.prototype.fillText = function (...args) { drawn.push(args[0]); return fillText.apply(this, args); };
+  });
   await page.goto(URL_ + hash);
   await page.waitForSelector('main');
   return page;
@@ -30,8 +36,11 @@ const shot = async (page: Page, name: string, fullPage = true) => {
   await page.waitForTimeout(450);
   await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage });
 };
-const noOverflow = async (page: Page, name: string) =>
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `desborde horizontal: ${name}`);
+const noOverflow = async (page: Page, name: string) => {
+  // En móvil innerWidth crece con el contenido: se compara con el ancho pedido.
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(wide <= page.viewportSize()!.width, `desborde horizontal: ${name}, ${wide} px`);
+};
 const step = (text: string) => console.log('✔', text);
 
 async function desktop() {
@@ -68,7 +77,15 @@ async function desktop() {
 
   await page.getByLabel('Sustituir a').selectOption({ label: 'Jellicent' });
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
-  await page.waitForSelector('.swap-list li', { timeout: 120_000 });
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await page.waitForSelector('.search-progress', { state: 'detached' });
+  assert.equal(await page.locator('.swap-list li').count(), 0);
+  step('cancelar la búsqueda de cambios');
+  const began = Date.now();
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await page.waitForSelector('.swap-list li', { timeout: 180_000 });
+  step(`búsqueda de cambios con naturalezas en ${Math.round((Date.now() - began) / 1000)} s`);
+  assert.ok(await page.getByText('Solo se ha buscado la naturaleza del que entra.').isVisible());
   const first = page.locator('.swap-list li').first();
   step(`mejor cambio: ${(await first.innerText()).replace(/\s+/g, ' ')}`);
   await page.locator('.panel').nth(1).screenshot({ path: path.join(OUT, 'cambios.png') });
@@ -126,8 +143,8 @@ async function editing() {
   await settled(page);
   step(`equipo montado con teclado: ${await rateOf(page)} %`);
   await page.getByRole('button', { name: /^Ajustar Magnezone/ }).click();
-  await page.getByLabel('Sube un 20 %').selectOption('spa');
-  await page.getByLabel('Baja un 20 %').selectOption('atk');
+  await page.getByLabel('Naturaleza: sube 20 %').selectOption('spa');
+  await page.getByLabel('Naturaleza: baja 20 %').selectOption('atk');
   await shot(page, 'ajustar', false);
   await page.keyboard.press('Escape');
   assert.match(page.url(), /462\.gea/);
@@ -158,6 +175,62 @@ async function library() {
   await page.context().close();
 }
 
+async function natures() {
+  const page = await open('#/equipos', { viewport: { width: 1360, height: 900 }, colorScheme: 'light' });
+  assert.equal(await page.getByText('Naturaleza neutra (sin especificar)').count(), 60);
+  await page.getByRole('button', { name: 'Buscar naturalezas contra Groudon primal' }).click();
+  const began = Date.now();
+  await page.waitForSelector('.nature-list li', { timeout: 180_000 });
+  step(`naturalezas desde Mejores equipos en ${Math.round((Date.now() - began) / 1000)} s`);
+  const before = await rateOf(page);
+  const promised = await page.locator('.nature-total b').innerText();
+  await page.locator('.panel', { has: page.locator('.nature-list') }).screenshot({ path: path.join(OUT, 'naturalezas.png') });
+  await page.getByRole('button', { name: 'Aplicar naturalezas' }).click();
+  await settled(page);
+  assert.equal(await page.locator('.big-rate').innerText(), promised);
+  const after = await rateOf(page);
+  assert.ok(after > before, `${after} frente a ${before}`);
+  assert.match(page.url(), /\.g[adefv]{2}/);
+  step(`aplicar naturalezas: de ${before} % a ${after} %, la cifra prometida`);
+  await shot(page, 'con-naturalezas');
+
+  const cards = await page.locator('.team .nature').allInnerTexts();
+  const tuned = cards.filter(x => x.startsWith('↑'));
+  assert.equal(cards.length, 6);
+  assert.ok(tuned.length > 0);
+  await page.getByRole('button', { name: 'Mis equipos' }).click();
+  await page.getByLabel('Nombre del equipo').fill('Con naturalezas');
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await page.getByRole('button', { name: 'Cargar Sin Mega y con Kyogre sin shiny' }).click();
+  await settled(page);
+  assert.equal(await page.locator('.team .nature:not(.is-neutral)').count(), 0);
+  await page.getByRole('button', { name: 'Mis equipos' }).click();
+  await page.getByRole('button', { name: 'Cargar Con naturalezas' }).click();
+  await settled(page);
+  assert.deepEqual(await page.locator('.team .nature').allInnerTexts(), cards);
+  step('guardar y cargar conserva las naturalezas');
+
+  const link = page.url();
+  await page.evaluate(() => { (window as any).drawn.length = 0; });
+  await page.getByRole('button', { name: 'Crear tarjeta' }).click();
+  await page.waitForSelector('.poster-frame img', { timeout: 60_000 });
+  const drawn: string[] = await page.evaluate(() => (window as any).drawn);
+  for (const nature of tuned) assert.ok(drawn.includes(nature), `falta en la tarjeta: ${nature}`);
+  assert.match(await page.locator('.poster-frame img').getAttribute('alt') ?? '', /naturaleza sube/);
+  const download = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Descargar PNG' }).click();
+  await (await download).saveAs(path.join(OUT, 'tarjeta-naturalezas.png'));
+  const other = await open(link.slice(link.indexOf('#')), { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await settled(other);
+  assert.deepEqual(await other.locator('.team .nature').allInnerTexts(), cards);
+  assert.equal(await other.locator('.big-rate').innerText(), promised);
+  await noOverflow(other, 'equipo con naturalezas');
+  await shot(other, 'movil-naturalezas');
+  await other.context().close();
+  step('tarjeta y enlace llevan las naturalezas');
+  await page.context().close();
+}
+
 async function mobile() {
   const page = await open('', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'light' });
   await settled(page);
@@ -169,6 +242,7 @@ async function mobile() {
   await page.goto(`${URL_}#/equipos`);
   await page.waitForSelector('.best-list');
   await noOverflow(page, 'equipos');
+  await page.evaluate(() => document.querySelector('.best-list')!.scrollIntoView());
   await shot(page, 'movil-mejores', false);
   await page.goto(`${URL_}#/metodo`);
   await noOverflow(page, 'metodo');
@@ -178,7 +252,10 @@ async function mobile() {
 
 let failed = false;
 try {
-  await Promise.all([desktop(), editing(), library(), mobile()]);
+  // ONLY=natures,mobile corre solo esos recorridos.
+  const all = { desktop, editing, library, natures, mobile };
+  const only = process.env.ONLY?.split(',');
+  await Promise.all(Object.entries(all).filter(([name]) => !only || only.includes(name)).map(([, run]) => run()));
   assert.deepEqual(problems, [], 'consola con avisos o errores');
   step('consola limpia');
 } catch (error) {

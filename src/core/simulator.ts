@@ -89,6 +89,20 @@ export function createSimulator(game: Game) {
     const unit = E.unit(member.id, unitOptions(member, scenario(c).rank));
     return { hp: unit.max as number, stats: unit.st as Record<string, number> };
   }
-  return { run, bossSheet, memberSheet, movePower: E.movePower as (k: string) => number, moveAcc: E.moveAcc as (k: string) => number };
+  /** Con qué ataque pega más a este jefe y por dónde recibe más. Sirve para acotar naturalezas. */
+  function leanings(id: number, c: Conditions): { attack: 'atk' | 'spa'; defense: 'def' | 'spd' } {
+    const sc = scenario(c);
+    const boss = sc.make();
+    const unit = E.unit(id, { level: 100, rank: sc.rank, zone: true });
+    const ctx = { weather: sc.opts.weather, night: sc.opts.night };
+    const top = (a: any, d: any, cat: string, extra: string[] = []) =>
+      Math.max(0, ...[...a.moves, ...extra].filter(k => game.moves[k]?.cat === cat).map(k => E.expectedDamage(a, d, k, ctx) as number));
+    const scripted = [sc.opts.burstMove, sc.opts.counterMove].filter(Boolean);
+    return {
+      attack: top(unit, boss, 'phys') >= top(unit, boss, 'spec') ? 'atk' : 'spa',
+      defense: top(boss, unit, 'phys', scripted) >= top(boss, unit, 'spec', scripted) ? 'def' : 'spd',
+    };
+  }
+  return { run, bossSheet, memberSheet, leanings, movePower: E.movePower as (k: string) => number, moveAcc: E.moveAcc as (k: string) => number };
 }
 export type Simulator = ReturnType<typeof createSimulator>;

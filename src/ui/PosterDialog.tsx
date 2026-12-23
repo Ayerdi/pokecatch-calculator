@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { drawPoster, POSTER, type PosterInput } from '../core/poster.ts';
-import { fold } from './labels.ts';
+import { fold, natureSpoken } from './labels.ts';
 import { Dialog } from './bits.tsx';
 
 type Theme = PosterInput['theme'];
@@ -21,6 +21,7 @@ export function PosterDialog({ input, onLink, copied, onClose }: {
     return () => { alive = false; if (url) URL.revokeObjectURL(url); };
   }, [input, theme]);
   const name = `pokecatch-${fold(input.boss.name).replace(/[^a-z0-9]+/g, '-')}.png`;
+  const alt = `Tarjeta con el resultado contra ${input.boss.name}. Equipo: ${input.species.map((s, i) => `${s.name}, naturaleza ${natureSpoken(input.team[i].nature)}`).join('; ')}.`;
   const copyImage = async () => {
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': result!.blob })]);
@@ -32,7 +33,7 @@ export function PosterDialog({ input, onLink, copied, onClose }: {
       <div className="poster">
         <div className="poster-frame" style={{ aspectRatio: `${POSTER.width}/${POSTER.height}` }}>
           {result
-            ? <img src={result.url} alt={`Tarjeta con el resultado contra ${input.boss.name}`} />
+            ? <img src={result.url} alt={alt} />
             : <p className="empty" role="status">{note || 'Dibujando la tarjeta…'}</p>}
         </div>
         <div className="poster-tools">

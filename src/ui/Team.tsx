@@ -5,7 +5,8 @@ import type { Simulator } from '../core/simulator.ts';
 import { num, pct } from '../core/stats.ts';
 import { Art, Types } from './art.tsx';
 import { Dialog } from './bits.tsx';
-import { BOOST, STAT } from './labels.ts';
+import { BOOST } from '../core/natures.ts';
+import { natureLabel, natureSpoken, STAT } from './labels.ts';
 
 const BONUSES = Array.from({ length: 11 }, (_, i) => i * 2);
 const bonusLabel = (n: number) => `+${n} %`;
@@ -59,6 +60,7 @@ export function Team({ game, dex, team, issues, onPick, onEdit, onChange, onLibr
                 <Art species={s} shiny={m.shiny} />
                 <span className="slot-name">{s.name}</span>
                 <Types species={s} game={game} />
+                <span className={m.nature ? 'nature' : 'nature is-neutral'} aria-label={`Naturaleza ${natureSpoken(m.nature)}`}>{m.nature ? natureLabel(m.nature) : 'Naturaleza neutra'}</span>
               </button>
               <button type="button" className="slot-remove" aria-label={`Quitar ${s.name}`} onClick={() => set(i, null)}>×</button>
               <div className="slot-tools">
@@ -113,13 +115,13 @@ export function MemberEditor({ game, dex, member, conditions, sim, onSave, onClo
               {[5, 4, 3, 2, 1, 0].map(n => <option key={n} value={n}>{n ? `${n} ★` : 'Sin rango'}</option>)}
             </select>
           </label>
-          <label>Sube un 20 %
+          <label>Naturaleza: sube 20 %
             <select value={up} onChange={e => nature(e.target.value as BoostStat, down)}>
               <option value="">Nada</option>
               {BOOST.filter(k => k !== down).map(k => <option key={k} value={k}>{STAT[k]}</option>)}
             </select>
           </label>
-          <label>Baja un 20 %
+          <label>Naturaleza: baja 20 %
             <select value={down} onChange={e => nature(up, e.target.value as BoostStat)}>
               <option value="">Nada</option>
               {BOOST.filter(k => k !== up).map(k => <option key={k} value={k}>{STAT[k]}</option>)}

@@ -116,6 +116,7 @@ const teams = best.bosses.map((entry: any) => {
     bossId: entry.bossId, team: source.teamIds, status: final ? 'definitiva' : 'provisional',
     published: { rate: source.metrics.winRate, trials: source.metrics.trials, auditedAt: final?.auditedAt ?? null },
     measured: previous.get(`${entry.bossId}:${source.teamIds}`) ?? null,
+    ...(source.natures ? { natures: source.natures } : {}),
     runnerUp: source.validation?.runnerUp?.teamIds ?? null,
   };
 });

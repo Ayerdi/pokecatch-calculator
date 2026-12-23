@@ -122,6 +122,8 @@ input[type='checkbox'] { accent-color: var(--accent); width: 1.05rem; height: 1.
 .slot-main:hover .art { transform: translateY(-3px); }
 .slot-main .types { justify-content: center; color: var(--soft); }
 .slot-name { font: 550 1.1875rem/1.15 var(--serif); }
+.nature { font-size: 0.8125rem; font-style: normal; font-weight: 550; color: var(--good); }
+.nature.is-neutral { color: var(--soft); font-weight: 400; }
 .slot-remove { position: absolute; top: 0.3rem; right: 0.3rem; width: 2rem; height: 2rem; border: 0; background: none; font-size: 1.25rem; line-height: 1; color: var(--soft); border-radius: 6px; }
 .slot-remove:hover { color: var(--accent); }
 .slot-tools { display: flex; align-items: center; gap: 0.35rem; padding: 0.45rem 0.5rem; border-top: 1px solid var(--rule); font-size: 0.875rem; }
@@ -183,9 +185,15 @@ thead th { color: var(--soft); font-size: 0.8125rem; vertical-align: bottom; }
 .swap-pair { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
 .swap-pair .art { width: 2.75rem; height: 2.75rem; flex: none; }
 .swap-pair .is-out.is-ready { opacity: 0.4; }
-.swap-pair small, .swap-pair b, .swap-rate b, .swap-rate small { display: block; }
+.swap-pair small, .swap-pair b, .nature-list small, .swap-rate b, .swap-rate small { display: block; }
 .swap-rate { text-align: right; }
 .swap-rate b { font-size: 1.125rem; }
+.strip .nature { display: block; font-size: 0.6875rem; white-space: nowrap; }
+.swap-pair .nature, .nature-list .nature { display: block; }
+.nature-list { width: 100%; }
+.nature-list li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1.25rem; padding: 0.5rem 0; border-bottom: 1px solid var(--rule); }
+.nature-total { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; }
+.nature-total b { font: 500 1.75rem/1 var(--serif); }
 .tone-good { color: var(--good); font-weight: 600; }
 .tone-bad { color: var(--accent); }
 
@@ -333,6 +341,9 @@ code { font-size: 0.92em; }
   .moves { grid-template-columns: 1fr; }
   .picker-tools .segmented { width: 100%; }
   .picker-tools .segmented button { flex: 1; padding-inline: 0.3rem; font-size: 0.875rem; }
+  .best-list > li { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .best-source, .best-actions { grid-column: 1 / -1; }
+  .best-actions { justify-content: space-between; }
   .best-list .strip li { font-size: 0.6875rem; overflow-wrap: anywhere; }
 }
 @media (max-width: 480px) {
@@ -346,3 +357,4 @@ code { font-size: 0.92em; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

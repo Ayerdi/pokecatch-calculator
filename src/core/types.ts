@@ -64,4 +64,6 @@ export interface BestTeam {
   published: { rate: number; trials: number; auditedAt: string | null };
   measured: { wins: number; trials: number; damage: number; rounds: number } | null;
   runnerUp: number[] | null;
+  /** Solo si la fuente las publica. Sin ellas, el equipo es de naturaleza neutra. */
+  natures?: (Nature | null)[] | null;
 }

@@ -20,6 +20,11 @@ export function Method({ meta }: { meta: Meta }) {
           <tr><th scope="row">Kyogre, Mantine, Ludicolo, Pelipper, Lapras y Mega Slowbro</th><td>90,40 % en 300.000 con el Lab</td><td>90,30 % en 100.000</td></tr>
         </tbody>
       </table>
+      <h2>Naturalezas</h2>
+      <p>Una naturaleza sube una estadística un 20 % y baja otra distinta un 20 %. Los PS no cambian. Hay 20, más la neutra. Entran en el combate desde el primer turno: cambian el daño, el aguante y quién pega antes.</p>
+      <p>«Qué cambio te ayuda más» busca también la naturaleza del que entra. Empieza con las que tienen más sentido para ese Pokémon contra ese jefe y prueba las 20 en los ocho finalistas. Solo te recomienda una si gana a la neutra con claridad en mil combates nuevos. Los otros cinco pelean con la que les hayas puesto.</p>
+      <p>«Qué naturaleza le va a cada uno» ajusta el equipo entero, Pokémon a Pokémon y en dos vueltas. No prueba todas las combinaciones, que son 85 millones, así que puede haber otra igual de buena o algo mejor.</p>
+      <p>Los equipos de «Mejores equipos» no traen naturaleza en la fuente. Se cargan en neutra y sus cifras son con neutra.</p>
       <h2>Qué se da por hecho</h2>
       <ul>
         <li>Nivel 100 para todos y rango 5 si no lo cambias.</li>

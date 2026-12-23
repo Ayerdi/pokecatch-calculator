@@ -1,0 +1,213 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Dex } from '../core/legality.ts';
+import { sameNature } from '../core/natures.ts';
+import { isAbort, type SimPool } from '../core/pool.ts';
+import { NATURE_BUDGET, searchNatures, searchSwaps, SWAP_BUDGET, type NatureRow, type OnProgress, type Runner, type SwapResult } from '../core/search.ts';
+import type { Simulator } from '../core/simulator.ts';
+import { num, pairedDiff, pp, rate } from '../core/stats.ts';
+import { legalSwaps } from '../core/swaps.ts';
+import type { Conditions, Member, RunStats, Slot } from '../core/types.ts';
+import { Art } from './art.tsx';
+import { Progress } from './bits.tsx';
+import { natureLabel, natureSpoken } from './labels.ts';
+
+/** Una búsqueda cancelable sobre los workers. Al salir de la página se cancela sola. */
+function useSearch(pool: SimPool, conditions: Conditions) {
+  const [progress, setProgress] = useState<{ value: number; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []);
+  async function start<T>(work: (run: Runner, onProgress: OnProgress) => Promise<T>): Promise<T | null> {
+    abort.current?.abort();
+    const controller = new AbortController();
+    abort.current = controller;
+    setError(null);
+    setProgress({ value: 0, text: 'Preparando' });
+    const run: Runner = (teams, trials, from, onDone) => {
+      let last = 0;
+      return pool.runTeams(teams, conditions, trials, {
+        from, signal: controller.signal,
+        onProgress: done => {
+          const now = performance.now();
+          if (now - last > 80) { last = now; onDone(done); }
+        },
+      });
+    };
+    try {
+      return await work(run, (value, text) => setProgress({ value, text }));
+    } catch (e) {
+      if (!isAbort(e)) setError('La búsqueda ha fallado. Prueba otra vez.');
+      return null;
+    } finally {
+      if (abort.current === controller) setProgress(null);
+    }
+  }
+  return { progress, error, start, cancel: () => abort.current?.abort() };
+}
+type Search = ReturnType<typeof useSearch>;
+function Status({ search }: { search: Search }) {
+  return (
+    <>
+      {search.progress && <div className="search-progress"><Progress value={search.progress.value} label={search.progress.text} /><p className="hint">{search.progress.text}</p></div>}
+      {search.error && <p className="hint hint-warn" role="alert">{search.error}</p>}
+    </>
+  );
+}
+const names = (list: string[]) => new Intl.ListFormat('es', { type: 'conjunction' }).format(list);
+
+export function Swaps({ team, conditions, stateKey, dex, sim, pool, blocked, onApply }: {
+  team: Slot[]; conditions: Conditions; stateKey: string; dex: Dex; sim: Simulator; pool: SimPool; blocked: boolean; onApply: (team: Member[]) => void;
+}) {
+  const [slot, setSlot] = useState(-1);
+  const [mega, setMega] = useState(true);
+  const [legend, setLegend] = useState(true);
+  const [natures, setNatures] = useState(true);
+  const [found, setFound] = useState<{ key: string; base: RunStats; rows: SwapResult[]; tried: number; team: Member[]; natures: boolean } | null>(null);
+  const search = useSearch(pool, conditions);
+
+  async function go() {
+    const members = team as Member[];
+    const shiny = members.filter(m => m.shiny).map(m => m.bonus);
+    const swaps = legalSwaps(members, conditions.bossId, dex, {
+      slots: slot < 0 ? [0, 1, 2, 3, 4, 5] : [slot], allowMega: mega, allowLegend: legend, bonus: shiny.length ? Math.min(...shiny) : 0.1,
+    });
+    setFound(null);
+    const result = await search.start((run, onProgress) => searchSwaps({ team: members, swaps, conditions, sim, natures, run, onProgress }));
+    if (result) setFound({ key: stateKey, ...result, tried: swaps.length, team: members, natures });
+  }
+  const current = found?.key === stateKey ? found : null;
+  const neutral = current?.team.filter(m => !m.nature).map(m => dex.get(m.id)!.name) ?? [];
+  return (
+    <section className="panel" aria-labelledby="swaps-title">
+      <div className="section-head"><h2 id="swaps-title">Qué cambio te ayuda más</h2></div>
+      <p>Prueba a sustituir un solo Pokémon por cualquier otro legal, shiny y de rango 5, y se queda con los que más ganan. También busca la naturaleza del que entra.</p>
+      <div className="swap-tools">
+        <label className="inline-field">Sustituir a
+          <select value={slot} onChange={e => setSlot(Number(e.target.value))}>
+            <option value={-1}>Cualquiera</option>
+            {team.map((m, i) => m && <option key={i} value={i}>{dex.get(m.id)!.name}</option>)}
+          </select>
+        </label>
+        <label className="check"><input type="checkbox" checked={mega} onChange={e => setMega(e.target.checked)} />Con Megas</label>
+        <label className="check"><input type="checkbox" checked={legend} onChange={e => setLegend(e.target.checked)} />Con legendarios</label>
+        <label className="check"><input type="checkbox" checked={natures} onChange={e => setNatures(e.target.checked)} />Con naturalezas</label>
+        {search.progress
+          ? <button type="button" className="btn" onClick={search.cancel}>Cancelar</button>
+          : <button type="button" className="btn btn-main" disabled={blocked} onClick={go}>Buscar</button>}
+      </div>
+      <Status search={search} />
+      {found && !current && !search.progress && <p className="hint">El equipo o el combate han cambiado desde la última búsqueda.</p>}
+      {current && (
+        <>
+          <ol className="swap-list">
+            {current.rows.map(({ swap, run, nature, gain }) => {
+              const out = dex.get(current.team[swap.slot].id)!;
+              const diff = pairedDiff(current.base.winBits, run.winBits);
+              const tone = diff.low > 0 ? 'good' : diff.high < 0 ? 'bad' : 'even';
+              return (
+                <li key={`${swap.slot}-${swap.species.id}`}>
+                  <span className="swap-pair">
+                    <Art species={out} shiny={current.team[swap.slot].shiny} small className="is-out" />
+                    <Art species={swap.species} shiny small />
+                    <span>
+                      <small>{out.name} por</small><b>{swap.species.name}</b>
+                      <span className={nature ? 'nature' : 'nature is-neutral'}>
+                        {nature ? <><span aria-hidden="true">{natureLabel(nature)}</span><span className="sr-only">Naturaleza: {natureSpoken(nature)}</span> ({pp(gain!.mean)} frente a neutra)</>
+                          : gain ? 'Neutra: ninguna otra mejora con claridad' : 'Neutra: no se han probado otras'}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="swap-rate"><b>{rate(run.wins / run.trials)}</b><small className={`tone-${tone}`}>{tone === 'even' ? 'sin diferencia clara' : pp(diff.mean)}</small></span>
+                  <button type="button" className="btn" onClick={() => onApply(swap.team)} aria-label={`Cambiar ${out.name} por ${swap.species.name}`}>Aplicar</button>
+                </li>
+              );
+            })}
+          </ol>
+          <p className="hint">
+            {num(current.tried)} cambios probados. Tu equipo actual gana el {rate(current.base.wins / current.base.trials)} con las mismas {num(SWAP_BUDGET.final)} tiradas.
+            La primera criba es rápida: puede escaparse algún cambio parecido a los de la lista.
+          </p>
+          <p className="hint">
+            {current.natures ? 'Solo se ha buscado la naturaleza del que entra.' : 'No se ha buscado ninguna naturaleza.'} Los demás pelean con la que tienen puesta
+            {neutral.length ? `, que es neutra en ${names(neutral)}` : ''}. Para ajustarlos, usa la búsqueda de abajo.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+const STATUS: Record<NatureRow['status'], string> = {
+  better: '', together: 'Con las demás ya puestas, apenas se nota.', unclear: 'Ninguna otra mejora con claridad. Se queda como está.', same: 'La que tiene ya es la mejor de las probadas.', locked: 'No se ha buscado: la has fijado tú.',
+};
+export function NatureSearch({ team, conditions, stateKey, dex, pool, blocked, request, onRequestDone, onApply }: {
+  team: Slot[]; conditions: Conditions; stateKey: string; dex: Dex; pool: SimPool; blocked: boolean;
+  /** Mayor que 0 cuando se pide desde «Mejores equipos»: la búsqueda arranca sola. */
+  request: number; onRequestDone: () => void; onApply: (team: Member[]) => void;
+}) {
+  const [keep, setKeep] = useState(false);
+  const [found, setFound] = useState<{ key: string; result: Awaited<ReturnType<typeof searchNatures>>; before: Member[] } | null>(null);
+  const search = useSearch(pool, conditions);
+  const section = useRef<HTMLElement>(null);
+  const set = team.filter(m => m?.nature).length;
+
+  async function go() {
+    const members = team as Member[];
+    const locked = keep ? members.map((m, i) => (m.nature ? i : -1)).filter(i => i >= 0) : [];
+    setFound(null);
+    const result = await search.start((run, onProgress) => searchNatures({ team: members, locked, run, onProgress }));
+    if (result) setFound({ key: stateKey, result, before: members });
+  }
+  useEffect(() => {
+    if (!request || blocked) return;
+    onRequestDone();
+    section.current?.scrollIntoView({ block: 'start' });
+    void go();
+  }, [request, blocked]);
+
+  const current = found?.key === stateKey ? found : null;
+  const r = current?.result;
+  const diff = r && pairedDiff(r.base.winBits, r.run.winBits);
+  const changed = r?.rows.some(x => !sameNature(x.before, x.after));
+  return (
+    <section className="panel" aria-labelledby="natures-title" ref={section}>
+      <div className="section-head"><h2 id="natures-title">Qué naturaleza le va a cada uno</h2></div>
+      <p>Prueba en tu equipo las 20 naturalezas de cada Pokémon, que suben una estadística un 20 % y bajan otra un 20 %, y la neutra. Solo te propone cambios si con ellos ganas más con claridad.</p>
+      <div className="swap-tools">
+        {set > 0 && <label className="check"><input type="checkbox" checked={keep} disabled={set === 6} onChange={e => setKeep(e.target.checked)} />Respetar las {set} que ya he puesto</label>}
+        {search.progress
+          ? <button type="button" className="btn" onClick={search.cancel}>Cancelar</button>
+          : <button type="button" className="btn btn-main" disabled={blocked || (keep && set === 6)} onClick={go}>Buscar naturalezas</button>}
+      </div>
+      <Status search={search} />
+      {found && !current && !search.progress && <p className="hint">El equipo o el combate han cambiado desde la última búsqueda.</p>}
+      {current && r && diff && (
+        <>
+          <div className="nature-total" role="status">
+            <b>{rate(r.run.wins / r.run.trials)}</b>
+            <span>{changed ? <>{diff.low > 0 ? <span className="tone-good">{pp(diff.mean)}</span> : 'sin diferencia clara'} frente al {rate(r.base.wins / r.base.trials)} de ahora</> : 'Ninguna naturaleza mejora este equipo con claridad.'}</span>
+            {changed && <button type="button" className="btn btn-main" onClick={() => onApply(r.team)}>Aplicar naturalezas</button>}
+          </div>
+          <ul className="nature-list">
+            {r.rows.map(row => {
+              const s = dex.get(current.before[row.slot].id)!;
+              return (
+                <li key={row.slot}>
+                  <span className="swap-pair">
+                    <Art species={s} shiny={current.before[row.slot].shiny} small />
+                    <span><b>{s.name}</b><span className={row.after ? 'nature' : 'nature is-neutral'}>{natureLabel(row.after)}</span>{STATUS[row.status] && <small>{STATUS[row.status]}</small>}</span>
+                  </span>
+                  {row.status === 'better' && <small className="tone-good">{pp(row.gain!.mean)}</small>}
+                </li>
+              );
+            })}
+          </ul>
+          <p className="hint">
+            La cifra de cada uno es lo que pierde el equipo ajustado si solo a él le dejas la naturaleza de antes. No se suman: la mejora del equipo entero es la de arriba.
+            Se ajustan de uno en uno, en dos vueltas y con {num(NATURE_BUDGET.final)} combates al final: puede haber otra combinación parecida o algo mejor.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}

@@ -11,8 +11,8 @@ const read = (f: string) => JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8
 
 if (!isMainThread) {
   const sim = createSimulator(read('game.json'));
-  parentPort!.on('message', ({ bossId, team }) => {
-    const r = sim.run(team.map((id: number) => newMember(id)), { bossId, stage: 6, phase: 'day', weather: 'zone' }, 0, workerData.trials, false);
+  parentPort!.on('message', ({ bossId, team, natures }) => {
+    const r = sim.run(team.map((id: number, i: number) => ({ ...newMember(id), nature: natures?.[i] ?? null })), { bossId, stage: 6, phase: 'day', weather: 'zone' }, 0, workerData.trials, false);
     parentPort!.postMessage({ bossId, measured: { wins: r.wins, trials: r.trials, damage: r.damage / r.trials, rounds: r.rounds / r.trials } });
   });
 } else {

@@ -1,4 +1,4 @@
-import type { BoostStat, Conditions, Game, Member, Phase, Slot } from './types.ts';
+import type { BestTeam, BoostStat, Conditions, Game, Member, Phase, Slot } from './types.ts';
 
 export interface AppState { conditions: Conditions; team: Slot[] }
 
@@ -10,6 +10,10 @@ const CODE_STAT = Object.fromEntries(Object.entries(STAT_CODE).map(([k, v]) => [
 export const DEFAULT_BONUS = 0.1;
 export const newMember = (id: number, bonus = DEFAULT_BONUS): Member =>
   ({ id, shiny: true, bonus, rank: 5, nature: null, ban: [] });
+
+/** Equipo publicado tal cual: si la fuente no trae naturalezas, van neutras. */
+export const bestTeamMembers = (t: BestTeam): Member[] =>
+  t.team.map((id, i) => ({ ...newMember(id), nature: t.natures?.[i] ?? null }));
 
 /** `272`, `382.n` (sin shiny), `80.s12.r4.nae.x03` … Solo se escribe lo que cambia. */
 function encodeMember(m: Slot, game: Game): string {

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { teamIssues, type Dex } from './core/legality.ts';
 import { isAbort, SimPool } from './core/pool.ts';
-import { decodeState, encodeState, newMember, PHASES, type AppState } from './core/share.ts';
+import { bestTeamMembers, decodeState, encodeState, newMember, PHASES, type AppState } from './core/share.ts';
 import { createSimulator } from './core/simulator.ts';
 import { num } from './core/stats.ts';
 import type { BestTeam, Conditions, Game, Member, Meta, Phase, RunStats, Slot } from './core/types.ts';
 import { Art, Types } from './ui/art.tsx';
 import { BestTeams } from './ui/BestTeams.tsx';
-import { Compare, Library, Swaps, type SavedTeam } from './ui/Extras.tsx';
+import { Compare, Library, type SavedTeam } from './ui/Extras.tsx';
+import { NatureSearch, Swaps } from './ui/Search.tsx';
 import { modifiers, PHASE, PHASE_HOURS, REGION, STAGE, WEATHER, WEATHER_OPTIONS } from './ui/labels.ts';
 import { Method } from './ui/Method.tsx';
 import { BossPicker, MonPicker } from './ui/Pickers.tsx';
@@ -71,6 +72,7 @@ function App({ game, meta, best, dex }: Data) {
   const [dialog, setDialog] = useState<null | 'boss' | 'library' | 'poster' | { pick: number } | { edit: number }>(null);
   const [saved, setSaved] = useState<SavedTeam[]>(() => store.get('pcc.teams', []));
   const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? 'light');
+  const [natureRequest, setNatureRequest] = useState(0);
   const abort = useRef<AbortController | null>(null);
 
   const { conditions, team } = state;
@@ -151,15 +153,22 @@ function App({ game, meta, best, dex }: Data) {
       setTimeout(() => setCopied(false), 2000);
     } catch { prompt('Copia el enlace:', link); }
   };
-  const loadBest = async (t: BestTeam, poster: boolean) => {
+  const loadBest = async (t: BestTeam, then: 'load' | 'poster' | 'natures') => {
     const next: AppState = {
-      conditions: { bossId: t.bossId, stage: 6, phase: 'day', weather: 'zone' }, team: t.team.map(id => newMember(id)),
+      conditions: { bossId: t.bossId, stage: 6, phase: 'day', weather: 'zone' }, team: bestTeamMembers(t),
     };
     booted.current = true;
     setState(next);
     location.hash = `#/?${encodeState(next, game)}`;
-    const done = await simulate(next, poster ? 10000 : 2000);
-    if (done && poster) setDialog('poster');
+    const done = await simulate(next, then === 'poster' ? 10000 : 2000);
+    if (done && then === 'poster') setDialog('poster');
+    if (done && then === 'natures') setNatureRequest(n => n + 1);
+  };
+  const applyTeam = (next: Member[]) => {
+    const target = { conditions, team: next };
+    if (outcome && !stale && !reference) setReference(outcome);
+    setState(target);
+    void simulate(target, 2000);
   };
   const saveTeams = (list: SavedTeam[]) => { setSaved(list); store.set('pcc.teams', list); };
   const toggleTheme = () => {
@@ -243,9 +252,10 @@ function App({ game, meta, best, dex }: Data) {
             />
             <div className="details">
               {outcome && !stale && <Breakdown outcome={outcome} dex={dex} bossHp={sheet.hp} />}
-              <Swaps
+              <Swaps team={team} conditions={conditions} stateKey={key} dex={dex} sim={sim} pool={pool} blocked={issues.length > 0 || busy} onApply={applyTeam} />
+              <NatureSearch
                 team={team} conditions={conditions} stateKey={key} dex={dex} pool={pool} blocked={issues.length > 0 || busy}
-                onApply={next => { const s = { conditions, team: next }; if (outcome && !stale && !reference) setReference(outcome); setState(s); void simulate(s, 2000); }}
+                request={natureRequest} onRequestDone={() => setNatureRequest(0)} onApply={applyTeam}
               />
               <Compare
                 outcome={outcome} reference={reference} stale={stale} dex={dex}
