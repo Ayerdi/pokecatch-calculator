@@ -158,7 +158,7 @@ export function MyTeamSearch({ request, onRequestDone, own, recommended, bossNam
                               <b>{i + 1}. {s.name}{from.shiny && ' ✦'}</b>
                               <small>{[from.rank < 5 && `De rango ${from.rank} a 5`, (from.level ?? 100) < 100 && `de nivel ${from.level} a 100`].filter(Boolean).join(' y ').replace(/^d/, 'D')}{from.rank < 5 && `, ${gemsToMax(from)} gemas`}. Naturaleza {natureSpoken(from.nature)}.</small>
                               {outs.length > 0 && <small>Sale{outs.length > 1 && 'n'} {names(outs)}{others.length > 0 && ` y entra${others.length > 1 ? 'n' : ''} también ${names(others)}`}.</small>}
-                              {also.length > 0 && <small>Casi igual: {names(also.map(a => `${dex.get(a.from.id)!.name} de rango ${a.from.rank} (${pp(a.diff)})`))}.</small>}
+                              {also.length > 0 && <small>También sirve{also.length > 1 && "n"}: {names(also.map(a => `${dex.get(a.from.id)!.name} de rango ${a.from.rank} (${pp(a.diff)})`))}.</small>}
                             </span>
                           </span>
                           <button type="button" className="btn" onClick={() => onApply(team)} aria-label={`Probar el equipo con ${s.name} subido`}>Probar</button>
