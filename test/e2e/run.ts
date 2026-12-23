@@ -448,6 +448,7 @@ async function pc() {
   await goal.getByRole('button').click();
   await settled(calc);
   assert.equal(await calc.locator('.big-rate').innerText(), reach);
+  assert.match(await goal.innerText(), /\d+ gemas/);
   step(`a quién subir: hasta el ${reach}, la misma cifra al probarlo`);
   const promised = await calc.locator('.mine-rate b').first().innerText();
   await calc.locator('.mine-list > li').first().getByRole('button').click();

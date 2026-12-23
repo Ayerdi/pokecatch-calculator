@@ -5,7 +5,7 @@ import { kernelModule } from '../scripts/kernel-file.ts';
 import { ownedBox } from '../src/core/owned.ts';
 import { isMaxed, MY_TEAM_BUDGET, searchMyTeam, searchUpgrades } from '../src/core/my-team.ts';
 import { boostAt } from '../src/core/natures.ts';
-import { bookmarklet, natureFrom, readSave } from '../src/core/save.ts';
+import { bookmarklet, gemsToMax, natureFrom, readSave } from '../src/core/save.ts';
 import { searchSwaps } from '../src/core/search.ts';
 import { decodeState, encodeState, newMember } from '../src/core/share.ts';
 import { createSimulator, tasteOf } from '../src/core/simulator.ts';
@@ -57,6 +57,15 @@ test('cuentan los de la Pensión y las expediciones, no los prestados, y gana la
   assert.deepEqual(mine(80).ban, dex.get(80)!.battleMoves.filter(k => ['confusion', 'surf'].includes(k)));
 });
 
+test('de los repetidos, pelea el más fuerte ahora y se sube el shiny', () => {
+  const mons = [{ id: 382, level: 100, rank: 5 }, { id: 382, level: 100, rank: 0, shiny: true }, { id: 272, level: 5, rank: 2, shiny: true }, { id: 272, level: 100, rank: 0, shiny: true }, { id: 279, level: 100, rank: 0 }, { id: 279, level: 90, rank: 0 }];
+  const dexIds = Object.fromEntries(game.species.filter(s => s.id >= 252 && s.id <= 386).map(s => [s.id, { shiny: 1 }]));
+  const got = readSave(JSON.stringify({ mons, dex: dexIds }), game);
+  assert.deepEqual(got.members.map(m => [m.id, m.rank, m.level ?? 100]), [[382, 5, 100], [272, 0, 100], [279, 0, 100]]);
+  assert.deepEqual(got.raise!.map(m => [m.id, m.rank, m.shiny, m.bonus]), [[382, 0, true, 0.2], [272, 2, true, 0.2]]);
+  assert.deepEqual([0, 2, 4, 5].map(rank => gemsToMax({ ...newMember(1), rank })), [15, 12, 5, 0]);
+});
+
 test('lo que no es una partida se rechaza con un motivo', () => {
   for (const [text, why] of [['{"v":2,"mons":[', /completa/], ['hola', /completa/], ['null', /vacía/], ['[1]', /no es una partida/], ['{"mons":[]}', /No hay Pokémon/], ['{"mons":[{"id":"x"},null,7]}', /No hay Pokémon/]] as const) {
     assert.throws(() => readSave(text, game), why);
@@ -82,7 +91,7 @@ test('con niveles y naturalezas a medias, los dos motores juegan lo mismo', () =
 });
 
 test('«Solo mis Pokémon» propone copias tuyas tal como están', async () => {
-  const own = ownedBox(box.members, game, dex);
+  const own = ownedBox(box, game, dex);
   const team = [226, 272, 279, 131, 80, 382].map(id => newMember(id));
   const swaps = legalSwaps(team, c.bossId, dex, { slots: [2], allowMega: true, allowLegend: true, bonus: 0.1, mine: own.fighters });
   assert.ok(swaps.length > 3 && swaps.every(s => own.fighters.includes(s.team[2]) && !teamIssues(s.team, c.bossId, dex).length));
@@ -96,7 +105,7 @@ test('«Solo mis Pokémon» propone copias tuyas tal como están', async () => {
 test('el mejor equipo con los tuyos es legal, usa tus copias y encuentra el que hay', async () => {
   const sim = createSimulator(game, kernelModule());
   const run = async (teams: Member[][], n: number, from: number) => teams.map(t => sim.run(t, c, from, n, false));
-  const own = ownedBox(box.members, game, dex);
+  const own = ownedBox(box, game, dex);
   const budget = { ...MY_TEAM_BUDGET, starts: 2, doubles: 200, fresh: 200, blocks: 10, block: 300 };
   const { teams: [best] } = await searchMyTeam({ fighters: own.fighters, seeds: [], bossId: c.bossId, dex, run, budget });
   assert.deepEqual(teamIssues(best.team, c.bossId, dex), []);
@@ -120,20 +129,23 @@ test('a quién subir: cada paso sube a uno de los tuyos y gana más', async () =
   const sim = createSimulator(game, kernelModule());
   const run = async (teams: Member[][], n: number, from: number) => teams.map(t => sim.run(t, boss, from, n, false));
   const weak = box.members.map(m => (m.id === 382 || m.id === 226 ? { ...m, rank: 0, level: 80 } : m));
-  const { fighters } = ownedBox(weak, game, dex);
+  const { fighters, raisable } = ownedBox({ members: weak }, game, dex);
   const team = [143, 59, 9, 131, 248, 94].map(id => fighters.find(m => m.id === id)!);
-  const steps = await searchUpgrades({ team, fighters, bossId: 73831, dex, run });
+  const steps = await searchUpgrades({ team, fighters, raisable, bossId: 73831, dex, run });
   assert.ok(steps.length >= 2);
   assert.ok(steps.some(s => s.from.id === 382));
-  let wins = (await run([team], 10000, 0))[0].wins;
+  const [start] = await run([team], 10000, 0);
+  let last = start.wins + start.damage;
   for (const [i, s] of steps.entries()) {
     assert.ok(fighters.includes(s.from) && !isMaxed(s.from) && isMaxed(s.to) && s.to.shiny === s.from.shiny);
     assert.deepEqual(teamIssues(s.team, 73831, dex), []);
     // Los subidos se quedan y los demás van como los tienes.
     for (const old of steps.slice(0, i + 1)) assert.ok(s.team.includes(old.to));
     assert.equal(s.team.filter(m => !fighters.includes(m)).length, i + 1);
-    assert.ok(s.run.wins > wins);
-    wins = s.run.wins;
+    // Mientras no gana ninguna, avanzar es quitarle más vida al jefe.
+    const progress = s.run.wins + s.run.damage;
+    assert.ok(progress > last);
+    last = progress;
   }
 });
 

@@ -5,6 +5,7 @@ import { sameNature } from '../core/natures.ts';
 import type { Owned } from '../core/owned.ts';
 import { isAbort, type SimPool } from '../core/pool.ts';
 import { clearDiff, NATURE_BUDGET, searchNatures, searchSwaps, SWAP_BUDGET, type NatureRow, type OnProgress, type Runner, type SwapResult } from '../core/search.ts';
+import { gemsToMax } from '../core/save.ts';
 import type { Simulator } from '../core/simulator.ts';
 import { num, pp, rate } from '../core/stats.ts';
 import { legalSwaps } from '../core/swaps.ts';
@@ -100,7 +101,7 @@ export function MyTeamSearch({ request, onRequestDone, own, recommended, bossNam
     if (!best) return;
     if (use) onApply(best.team);
     if (best.run.wins / best.run.trials >= UPGRADE_BUDGET.enough) return;
-    const steps = await search.start((run, onProgress) => searchUpgrades({ team: best.team, fighters: mine.fighters, bossId: conditions.bossId, dex, run, onProgress }));
+    const steps = await search.start((run, onProgress) => searchUpgrades({ team: best.team, fighters: mine.fighters, raisable: mine.raisable, bossId: conditions.bossId, dex, run, onProgress }));
     if (steps) setPlan({ key, own: mine, steps });
   }
   const current = found?.key === key && found.own === own ? found : null;
@@ -143,7 +144,7 @@ export function MyTeamSearch({ request, onRequestDone, own, recommended, bossNam
                 <>
                   <p>En este orden. Cada cifra es la que tendrías con ese y los anteriores a nivel 100 y rango 5.</p>
                   <ol className="mine-list">
-                    {upgrades.map(({ from, team, run }, i) => {
+                    {upgrades.map(({ from, team, run, also }, i) => {
                       const s = dex.get(from.id)!;
                       const was = i ? upgrades[i - 1].team : current.teams[0].team;
                       const outs = was.filter(m => !team.some(x => x.id === m.id)).map(m => dex.get(m.id)!.name);
@@ -154,9 +155,10 @@ export function MyTeamSearch({ request, onRequestDone, own, recommended, bossNam
                           <span className="swap-pair">
                             <Art species={s} shiny={from.shiny} small />
                             <span>
-                              <b>{i + 1}. {s.name}</b>
-                              <small>{[from.rank < 5 && `De rango ${from.rank} a 5`, (from.level ?? 100) < 100 && `de nivel ${from.level} a 100`].filter(Boolean).join(' y ').replace(/^d/, 'D')}. Naturaleza {natureSpoken(from.nature)}.</small>
+                              <b>{i + 1}. {s.name}{from.shiny && ' ✦'}</b>
+                              <small>{[from.rank < 5 && `De rango ${from.rank} a 5`, (from.level ?? 100) < 100 && `de nivel ${from.level} a 100`].filter(Boolean).join(' y ').replace(/^d/, 'D')}{from.rank < 5 && `, ${gemsToMax(from)} gemas`}. Naturaleza {natureSpoken(from.nature)}.</small>
                               {outs.length > 0 && <small>Sale{outs.length > 1 && 'n'} {names(outs)}{others.length > 0 && ` y entra${others.length > 1 ? 'n' : ''} también ${names(others)}`}.</small>}
+                              {also.length > 0 && <small>Casi igual: {names(also.map(a => `${dex.get(a.from.id)!.name} de rango ${a.from.rank} (${pp(a.diff)})`))}.</small>}
                             </span>
                           </span>
                           <button type="button" className="btn" onClick={() => onApply(team)} aria-label={`Probar el equipo con ${s.name} subido`}>Probar</button>
@@ -164,7 +166,7 @@ export function MyTeamSearch({ request, onRequestDone, own, recommended, bossNam
                       );
                     })}
                   </ol>
-                  <p className="hint">Solo cuenta con Pokémon que ya tienes, y no mira cuántas gemas cuesta cada subida.</p>
+                  <p className="hint">Solo cuenta con Pokémon que ya tienes. Entre los que ayudan casi lo mismo, pone antes al que menos gemas pide. Cada vez que subes un rango, el juego te devuelve el nivel a 5: hay que volver a llevarlo a 100.</p>
                 </>
               )}
             </div>

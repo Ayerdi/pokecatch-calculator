@@ -1,5 +1,6 @@
 import { isLegend, slotBlock, teamIssues, type Dex } from './legality.ts';
 import type { OnProgress, Runner } from './search.ts';
+import { gemsToMax } from './save.ts';
 import type { Member, RunStats } from './types.ts';
 
 export interface MyTeam { team: Member[]; run: RunStats }
@@ -10,11 +11,12 @@ export const MY_TEAM_BUDGET = {
 };
 type Rounds = number[][];
 
+const natureKey = ({ nature: n }: Member) => (n ? [n.up, n.down, ...Object.entries(n.levels ?? {})].join('-') : '');
 /** Lo que comparten las dos búsquedas: eliminatorias con las mismas tiradas para todos y comprobación en tiradas nuevas. */
 function arena(run: Runner, budget: { blocks: number; block: number }) {
   let cursor = 7_000_000;
   let tried = 0;
-  const keyOf = (t: Member[]) => t.map(m => `${m.id}/${m.rank}/${m.level ?? 100}`).join();
+  const keyOf = (t: Member[]) => t.map(m => `${m.id}/${m.rank}/${m.level ?? 100}/${m.shiny && m.bonus}/${natureKey(m)}/${m.ban}`).join();
   async function race(list: Member[][], rounds: Rounds, onRound: (alive: { team: Member[]; mean: number }[]) => void = () => {}): Promise<Member[][]> {
     const seen = new Set<string>();
     let alive = list.filter(t => { const k = keyOf(t); return !seen.has(k) && !!seen.add(k); }).map(team => ({ team, sum: 0, n: 0, mean: 0 }));
@@ -140,20 +142,25 @@ export async function searchMyTeam({ fighters, seeds, bossId, dex, run, onProgre
 export const isMaxed = (m: Member) => m.rank === 5 && (m.level ?? 100) === 100;
 const maxed = (m: Member): Member => { const { level: _, ...rest } = m; return { ...rest, rank: 5 }; };
 
-export interface Upgrade { from: Member; to: Member; team: Member[]; run: RunStats }
+export interface Upgrade {
+  from: Member; to: Member; team: Member[]; run: RunStats;
+  /** Otros que en ese paso ayudan casi lo mismo, y cuánto menos (o más) ganas con ellos. */
+  also: { from: Member; diff: number }[];
+}
+/** `gem`: lo que tiene que ganar de más quien pida una gema más. `also`: hasta cuánto menos se enseña como parecido. */
 export const UPGRADE_BUDGET = {
-  steps: 6, enough: 0.99, entry: [[12, 250], [60, 40], [400, 8], [2500, 1]], refit: [[12, 150], [60, 30], [400, 3]], refits: 3,
+  steps: 6, enough: 0.99, entry: [[12, 250], [60, 60], [400, 24]], finalists: 8, also: 0.04, gem: 0.003, refit: [[12, 150], [60, 30], [400, 3]], refits: 3,
   blocks: 20, block: 400, final: 10000,
 };
 /**
  * A quién subir a nivel 100 y rango 5, de uno en uno. En cada paso prueba a meter ya subido a cualquiera de los tuyos, se
- * queda con el que más ayuda y recoloca a los que no has subido. Un Pokémon subido ya no sale del equipo.
+ * queda con el que más ayuda y recoloca a los que no has subido. Entre los que ayudan casi igual, el que menos gemas pide. Un Pokémon subido ya no sale del equipo.
  */
-export async function searchUpgrades({ team, fighters, bossId, dex, run, onProgress = () => {}, budget = UPGRADE_BUDGET }: {
-  team: Member[]; fighters: Member[]; bossId: number; dex: Dex; run: Runner; onProgress?: OnProgress; budget?: typeof UPGRADE_BUDGET;
+export async function searchUpgrades({ team, fighters, raisable, bossId, dex, run, onProgress = () => {}, budget = UPGRADE_BUDGET }: {
+  team: Member[]; fighters: Member[]; raisable: Member[]; bossId: number; dex: Dex; run: Runner; onProgress?: OnProgress; budget?: typeof UPGRADE_BUDGET;
 }): Promise<Upgrade[]> {
   const { race, firstBetter } = arena(run, budget);
-  const raised = new Map(fighters.filter(m => !isMaxed(m)).map(m => [maxed(m), m]));
+  const raised = new Map(raisable.filter(m => !isMaxed(m)).map(m => [maxed(m), m]));
   const steps: Upgrade[] = [];
   let current = team;
   const with_ = (list: Iterable<Member>) => {
@@ -167,9 +174,20 @@ export async function searchUpgrades({ team, fighters, bossId, dex, run, onProgr
     onProgress(step / budget.steps, `Buscando a quién subir, paso ${step + 1}`);
     const options = with_(raised.keys());
     if (!options.length) break;
-    const next = await firstBetter(current, await race(options, budget.entry));
+    // De cada Pokémon, su mejor hueco. La última comparación va en tiradas nuevas.
+    const entrant = (t: Member[]) => t.find(m => !current.includes(m))!;
+    const seen = new Set<Member>();
+    const short = (await race(options, budget.entry)).filter(t => !seen.has(entrant(t)) && !!seen.add(entrant(t))).slice(0, budget.finalists);
+    const tests = await run(short, budget.final, 8_000_000 + step * budget.final, () => {});
+    const scored = short.map((t, i) => {
+      const to = entrant(t);
+      return { t, to, wins: tests[i].wins / budget.final, v: goal(tests[i]) - budget.gem * gemsToMax(raised.get(to)!) };
+    }).sort((a, b) => b.v - a.v);
+    const next = await firstBetter(current, scored.map(x => x.t));
     if (!next) break;
-    const to = next.find(m => !current.includes(m))!;
+    const { to, wins } = scored.find(x => x.t === next)!;
+    const also = scored.filter(x => dex.get(x.to.id)!.num !== dex.get(to.id)!.num && x.wins > wins - budget.also && x.wins > wins / 2)
+      .slice(0, 3).map(x => ({ from: raised.get(x.to)!, diff: x.wins - wins }));
     current = next;
     for (let k = 0; k < budget.refits; k++) {
       const better = await firstBetter(current, await race(with_(fighters), budget.refit));
@@ -177,7 +195,7 @@ export async function searchUpgrades({ team, fighters, bossId, dex, run, onProgr
       current = better;
     }
     const [result] = await run([current], budget.final, 0, () => {});
-    steps.push({ from: raised.get(to)!, to, team: current, run: result });
+    steps.push({ from: raised.get(to)!, to, team: current, run: result, also });
     if (result.wins / result.trials >= budget.enough) break;
   }
   return steps;

@@ -89,8 +89,9 @@ export function MyPc({ game, dex, box, bossId, onSearch, onImport, onForget }: {
           </div>
           <p role="status">
             Son {num(box.members.length)} distintos, del {new Date(box.importedAt).toLocaleString('es-ES', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.
-            Si tienes varios iguales, se usa el más fuerte. No se actualiza solo: cuando cambie algo en el juego, vuelve a importarlo.
+            Si tienes varios iguales, pelea el más fuerte. No se actualiza solo: cuando cambie algo en el juego, vuelve a importarlo.
           </p>
+          {!box.raise && <p className="hint hint-warn">Esta importación es de una versión anterior. Vuelve a importar para que, si tienes repetidos, sepa cuál te conviene subir.</p>}
           <h3 className="group-title">Shinydex</h3>
           <ul className="pc-regions">
             {box.regions.map(r => <li key={r.key}><span>{REGION[r.key]}</span><b>+{Math.round(r.bonus * 100)} %</b><small>{r.got} de {r.total} shinies</small></li>)}

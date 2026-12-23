@@ -39,6 +39,8 @@ El método y el proceso de búsqueda están en `README.md`. Aquí va lo que hay 
 - **Un `Member` sin `level` es de nivel 100.**
 - **Hay formas que solo cambian de aspecto.** `looks()` dice si dos pelean igual.
 - **Los enlaces antiguos tienen que seguir abriendo.** Si amplías el formato, añade; no cambies lo que ya significa algo.
+- **Un mismo Pokémon puede tener dos copias que importan:** la más fuerte ahora (`Box.members`) y la que conviene subir (`Box.raise`).
+- **Subir un rango devuelve el nivel a 5** y cuesta tantas gemas como el número del rango.
 - **El juego no expone su estado.** Solo se puede leer `localStorage`, en formato normal o comprimido (`fmt: 2`).
 - **React bloquea los enlaces `javascript:`.** Por eso el botón de marcadores pone su `href` desde un efecto.
 

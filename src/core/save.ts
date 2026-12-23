@@ -17,7 +17,10 @@ const MAX_BONUS = 0.2;
 
 export interface RegionDex { key: string; got: number; total: number; bonus: number }
 /** Lo único que se guarda de la partida: los Pokémon y el Shinydex. */
-export interface Box { importedAt: string; count: number; regions: RegionDex[]; members: Member[] }
+export interface Box { importedAt: string; count: number; regions: RegionDex[]; members: Member[];
+  /** De los que tienes repetidos, la copia que más daría a tope si no es la más fuerte de ahora. Falta en partidas importadas antes de la 1.8. */
+  raise?: Member[];
+}
 
 type Dict = Record<string, any>;
 const isDict = (x: unknown): x is Dict => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -50,6 +53,30 @@ export function natureFrom(taste: unknown): Nature | null {
 /** Cuánto multiplican sus estadísticas el nivel, el rango y el brillo. Sirve para elegir entre copias. */
 export const strength = (m: Member, game: Game) =>
   (2 * (m.level ?? 100) + 5) * (1 + (m.shiny ? m.bonus : 0)) * game.underground.rankStat ** m.rank;
+
+/** Gemas para llegar a rango 5: cada rango cuesta tantas como su número. */
+export const gemsToMax = (m: Member) => [1, 2, 3, 4, 5].filter(r => r > m.rank).reduce((a, b) => a + b, 0);
+
+/** Por especie, la copia más fuerte ahora y, si es otra, la que conviene subir: la de más Shinydex y, a igualdad, la más avanzada. */
+export function pickCopies(all: Member[], game: Game): { members: Member[]; raise: Member[] } {
+  const byId = new Map<number, Member[]>();
+  for (const m of all) byId.set(m.id, [...(byId.get(m.id) ?? []), m]);
+  const members: Member[] = [];
+  const raise: Member[] = [];
+  const shine = (m: Member) => (m.shiny ? m.bonus : 0);
+  for (const copies of byId.values()) {
+    const top = (score: (m: Member) => number[]) => copies.reduce((a, b) => {
+      const [x, y] = [score(a), score(b)];
+      const i = x.findIndex((v, k) => Math.abs(v - y[k]) > 1e-9);
+      return i >= 0 && y[i] > x[i] ? b : a;
+    });
+    const now = top(m => [strength(m, game), Number(!!m.nature)]);
+    const later = top(m => [shine(m), m.rank, m.level ?? 100, Number(!!m.nature)]);
+    members.push(now);
+    if (shine(later) > shine(now) || later.rank > now.rank) raise.push(later);
+  }
+  return { members, raise };
+}
 
 export function regionDex(shiny: ReadonlySet<number>, game: Game): RegionDex[] {
   const registered = new Set(game.species.filter(s => shiny.has(s.id)).map(s => s.num));
@@ -84,20 +111,16 @@ export function readSave(text: string, game: Game): Box {
   for (const m of known) if (m.shiny && seen[m.id]) shiny.add(m.id);
   const regions = regionDex(shiny, game);
   const bonusOf = new Map(regions.map(r => [r.key, r.bonus]));
-  const best = new Map<number, Member>();
-  for (const m of known) {
+  const { members, raise } = pickCopies(known.map(m => {
     const species = dex.get(m.id)!;
     const level = whole(m.level, 1, 100);
-    const member: Member = {
+    return {
       id: species.id, shiny: !!m.shiny, bonus: bonusOf.get(regionOf(species)!) ?? 0.1, rank: whole(m.rank, 0, 5),
       nature: natureFrom(m.taste), ban: species.battleMoves.filter(k => list(m.ban).includes(k)),
       ...(level < 100 ? { level } : {}),
     };
-    const old = best.get(species.id);
-    const gap = old ? strength(member, game) - strength(old, game) : 1;
-    if (gap > 1e-9 || (gap > -1e-9 && member.nature && !old!.nature)) best.set(species.id, member);
-  }
-  return { importedAt: new Date().toISOString(), count: known.length, regions, members: [...best.values()] };
+  }), game);
+  return { importedAt: new Date().toISOString(), count: known.length, regions, members, raise };
 }
 
 /** El botón de marcadores: lee la partida en la web del juego y se la pasa a esta página, sin servidores de por medio. */

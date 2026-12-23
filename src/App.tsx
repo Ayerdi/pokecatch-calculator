@@ -87,9 +87,9 @@ function App({ game, meta, best, dex }: Data) {
   const [box, setBox] = useState<Box | null>(() => {
     const kept = store.get<Box | null>('pcc.pc', null);
     // Una forma que ya no esté en el juego no debe tirar la página.
-    return kept?.members ? { ...kept, members: kept.members.filter(m => dex.has(m.id)) } : null;
+    return kept?.members ? { ...kept, members: kept.members.filter(m => dex.has(m.id)), raise: kept.raise?.filter(m => dex.has(m.id)) } : null;
   });
-  const own = useMemo(() => (box?.members.length ? ownedBox(box.members, game, dex) : null), [box, game, dex]);
+  const own = useMemo(() => (box?.members.length ? ownedBox(box, game, dex) : null), [box, game, dex]);
   const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? 'light');
   const [natureRequest, setNatureRequest] = useState(0);
   const [swapRequest, setSwapRequest] = useState(0);

@@ -2,6 +2,11 @@
 
 Lo que cambia para quien usa la calculadora. La web enseña este mismo archivo en «Novedades».
 
+## 1.8 · 23 de diciembre de 2026
+
+- **A quién subir, más fino:** cuenta los rangos que ya tienes y las gemas que faltan, y enseña qué otros Pokémon ayudan casi igual en cada paso.
+- **Repetidos:** si tienes uno fuerte sin shiny y otro shiny por subir, pelea el primero y te dice si conviene subir el segundo. Para esto tienes que volver a importar.
+
 ## 1.7 · 23 de diciembre de 2026
 
 - **Novedades:** esta página, con enlace al pie de la web.
