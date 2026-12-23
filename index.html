@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Calculadora PokéCatch</title>
+    <meta name="description" content="Simula tu equipo de PokéCatch contra los 60 jefes Élite VI e incursiones Mega: porcentaje de victorias, desglose y el cambio que más te ayuda." />
+    <meta property="og:title" content="Calculadora PokéCatch" />
+    <meta property="og:description" content="¿Tu equipo gana a ese jefe? Miles de combates simulados en tu navegador." />
+    <meta name="theme-color" content="#f5f0e6" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <script>
+      try {
+        const t = localStorage.getItem('pcc.theme');
+        document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      } catch { document.documentElement.dataset.theme = 'light'; }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

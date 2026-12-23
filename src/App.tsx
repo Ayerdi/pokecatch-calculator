@@ -1,0 +1,301 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { teamIssues, type Dex } from './core/legality.ts';
+import { isAbort, SimPool } from './core/pool.ts';
+import { decodeState, encodeState, newMember, PHASES, type AppState } from './core/share.ts';
+import { createSimulator } from './core/simulator.ts';
+import { num } from './core/stats.ts';
+import type { BestTeam, Conditions, Game, Member, Meta, Phase, RunStats, Slot } from './core/types.ts';
+import { Art, Types } from './ui/art.tsx';
+import { BestTeams } from './ui/BestTeams.tsx';
+import { Compare, Library, Swaps, type SavedTeam } from './ui/Extras.tsx';
+import { modifiers, PHASE, PHASE_HOURS, REGION, STAGE, WEATHER, WEATHER_OPTIONS } from './ui/labels.ts';
+import { Method } from './ui/Method.tsx';
+import { BossPicker, MonPicker } from './ui/Pickers.tsx';
+import { PosterDialog } from './ui/PosterDialog.tsx';
+import { Breakdown, ResultPanel, type Outcome } from './ui/Result.tsx';
+import { MemberEditor, Team } from './ui/Team.tsx';
+
+interface Data { game: Game; meta: Meta; best: BestTeam[]; dex: Dex }
+const DEFAULT_QUERY = 'jefe=73831&equipo=382,226,272,279,131,70801';
+const EXAMPLES = [
+  { name: 'Campeón contra Groudon primal', query: DEFAULT_QUERY },
+  { name: 'Sin Mega y con Kyogre sin shiny', query: 'jefe=73831&equipo=382.n,80,226,272,593,365' },
+  { name: 'Mega Gardevoir contra Mega Latias', query: 'jefe=73801&equipo=72821,589,483,97,416,437' },
+];
+const json = async (file: string) => {
+  const res = await fetch(`${import.meta.env.BASE_URL}data/${file}`);
+  if (!res.ok) throw new Error(`${file}: ${res.status}`);
+  return res.json();
+};
+const store = {
+  get<T>(key: string, fallback: T): T {
+    try { return JSON.parse(localStorage.getItem(key) ?? '') as T; } catch { return fallback; }
+  },
+  set(key: string, value: unknown) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* navegación privada */ } },
+};
+
+export function Root() {
+  const [data, setData] = useState<Data | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    Promise.all([json('game.json'), json('meta.json'), json('best-teams.json')])
+      .then(([game, meta, best]) => setData({ game, meta, best: best.teams, dex: new Map(game.species.map((s: Game['species'][number]) => [s.id, s])) }))
+      .catch(() => setFailed(true));
+  }, []);
+  if (failed) return <div className="boot"><p>No se han podido cargar los datos.</p><button type="button" className="btn" onClick={() => location.reload()}>Reintentar</button></div>;
+  if (!data) return <div className="boot" role="status"><p>Cargando Pokédex…</p></div>;
+  return <App {...data} />;
+}
+
+type Route = 'simular' | 'equipos' | 'metodo';
+const NAV: [Route, string][] = [['simular', 'Simular'], ['equipos', 'Mejores equipos'], ['metodo', 'Cómo se calcula']];
+/** #/?jefe=…  ·  #/equipos  ·  #/metodo */
+function readHash(): { route: Route; query: string } {
+  const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
+  return { route: path === 'equipos' || path === 'metodo' ? path : 'simular', query };
+}
+
+function App({ game, meta, best, dex }: Data) {
+  const sim = useMemo(() => createSimulator(game), [game]);
+  const pool = useMemo(() => new SimPool(game), [game]);
+  const [route, setRoute] = useState<Route>(() => readHash().route);
+  const [state, setState] = useState<AppState>(() =>
+    decodeState(readHash().query, game, WEATHER_OPTIONS) ?? decodeState(store.get('pcc.last', DEFAULT_QUERY), game, WEATHER_OPTIONS) ?? decodeState(DEFAULT_QUERY, game, WEATHER_OPTIONS)!);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [reference, setReference] = useState<Outcome | null>(null);
+  const [live, setLive] = useState<RunStats | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [dialog, setDialog] = useState<null | 'boss' | 'library' | 'poster' | { pick: number } | { edit: number }>(null);
+  const [saved, setSaved] = useState<SavedTeam[]>(() => store.get('pcc.teams', []));
+  const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? 'light');
+  const abort = useRef<AbortController | null>(null);
+
+  const { conditions, team } = state;
+  const boss = game.bosses.find(b => b.id === conditions.bossId)!;
+  const bossSpecies = dex.get(boss.id)!;
+  const sheet = useMemo(() => sim.bossSheet(conditions), [sim, conditions]);
+  const issues = useMemo(() => teamIssues(team, conditions.bossId, dex), [team, conditions.bossId, dex]);
+  const key = useMemo(() => encodeState(state, game), [state, game]);
+  const stale = outcome?.key !== key;
+
+  useEffect(() => {
+    store.set('pcc.last', key);
+    if (route === 'simular') history.replaceState(null, '', `#/?${key}`);
+  }, [key, route]);
+  useEffect(() => {
+    const onHash = () => {
+      const next = readHash();
+      setRoute(next.route);
+      const decoded = decodeState(next.query, game, WEATHER_OPTIONS);
+      if (decoded) setState(decoded);
+      scrollTo(0, 0);
+    };
+    addEventListener('hashchange', onHash);
+    return () => removeEventListener('hashchange', onHash);
+  }, [game]);
+
+  const simulate = useCallback(async (target: AppState, trials: number): Promise<Outcome | null> => {
+    abort.current?.abort();
+    const controller = new AbortController();
+    abort.current = controller;
+    setBusy(true);
+    setError(null);
+    setProgress(0);
+    setLive(null);
+    const members = target.team as Member[];
+    try {
+      let last = 0;
+      const [run] = await pool.runTeams([members], target.conditions, trials, {
+        detail: true, signal: controller.signal,
+        onProgress: (done, total, [partial]) => {
+          const now = performance.now();
+          if (now - last < 90) return;
+          last = now;
+          setProgress(done / total);
+          setLive({ ...partial });
+        },
+      });
+      const next = { team: members, conditions: target.conditions, run, key: encodeState(target, game) };
+      setOutcome(next);
+      return next;
+    } catch (e) {
+      if (!isAbort(e)) setError('La simulación ha fallado. Recarga la página y prueba otra vez.');
+      return null;
+    } finally {
+      if (abort.current === controller) { setBusy(false); setLive(null); }
+    }
+  }, [pool, game]);
+
+  // La primera carga (o un enlace compartido) llega ya con su cifra.
+  const booted = useRef(false);
+  useEffect(() => {
+    if (booted.current || route !== 'simular') return;
+    booted.current = true;
+    if (!issues.length) void simulate(state, 2000);
+  }, [route, issues, state, simulate]);
+
+  const setConditions = (patch: Partial<Conditions>) => setState(s => ({ ...s, conditions: { ...s.conditions, ...patch } }));
+  const setTeam = (next: Slot[]) => setState(s => ({ ...s, team: next }));
+  const setMember = (slot: number, m: Slot) => setTeam(team.map((x, i) => (i === slot ? m : x)));
+  const go = (target: Route) => {
+    location.hash = target === 'simular' ? `#/?${key}` : `#/${target}`;
+  };
+  const link = `${location.origin}${location.pathname}#/?${key}`;
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { prompt('Copia el enlace:', link); }
+  };
+  const loadBest = async (t: BestTeam, poster: boolean) => {
+    const next: AppState = {
+      conditions: { bossId: t.bossId, stage: 6, phase: 'day', weather: 'zone' }, team: t.team.map(id => newMember(id)),
+    };
+    booted.current = true;
+    setState(next);
+    location.hash = `#/?${encodeState(next, game)}`;
+    const done = await simulate(next, poster ? 10000 : 2000);
+    if (done && poster) setDialog('poster');
+  };
+  const saveTeams = (list: SavedTeam[]) => { setSaved(list); store.set('pcc.teams', list); };
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('pcc.theme', next); } catch { /* da igual */ }
+    setTheme(next);
+  };
+  const posterInput = useMemo(() => outcome && ({
+    game, meta, boss: dex.get(outcome.conditions.bossId)!, bossHp: sim.bossSheet(outcome.conditions).hp, weather: sim.bossSheet(outcome.conditions).weather,
+    place: game.bosses.find(b => b.id === outcome.conditions.bossId)!.place, isMega: game.bosses.find(b => b.id === outcome.conditions.bossId)!.set === 'mega',
+    conditions: outcome.conditions, team: outcome.team, species: outcome.team.map(m => dex.get(m.id)!), run: outcome.run,
+    site: `${location.host}${location.pathname}`.replace(/\/(index\.html)?$/, ''),
+  }), [outcome, game, meta, dex, sim]);
+
+  const mods = modifiers(game, sheet.weather, conditions.phase);
+  const colors = bossSpecies.types.map(t => game.types[t].color);
+  return (
+    <>
+      <a className="skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Ir al contenido</a>
+      <header className="top">
+        <a className="brand" href="#/" onClick={e => { e.preventDefault(); go('simular'); }}>Calculadora PokéCatch</a>
+        <nav aria-label="Secciones">
+          {NAV.map(([k, label]) => (
+            <a key={k} href={k === 'simular' ? `#/?${key}` : `#/${k}`} aria-current={route === k ? 'page' : undefined}>{label}</a>
+          ))}
+        </nav>
+        <button type="button" className="btn-quiet theme" onClick={toggleTheme}>{theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}</button>
+      </header>
+
+      {route === 'equipos' && <BestTeams game={game} dex={dex} teams={best} onLoad={loadBest} />}
+      {route === 'metodo' && <Method meta={meta} />}
+      {route === 'simular' && (
+        <main id="main" tabIndex={-1}>
+          <section className="plate" style={{ '--t1': colors[0], '--t2': colors[1] ?? colors[0] } as React.CSSProperties} aria-label="Jefe">
+            <div className="plate-text">
+              <p className="plate-where"><b>{boss.set === 'mega' ? 'Incursión Mega' : `Élite ${STAGE[conditions.stage]}${conditions.stage === 6 ? ' ✦' : ''}`}</b> {boss.place}{boss.set === 'elite' && `, ${REGION[boss.region]}`}</p>
+              <h1>{bossSpecies.name}</h1>
+              <Types species={bossSpecies} game={game} />
+              <dl className="plate-facts">
+                <div><dt>PS</dt><dd>{num(sheet.hp)}</dd></div>
+                <div><dt>Ataque</dt><dd>{num(sheet.stats.atk)}</dd></div>
+                <div><dt>At. Esp.</dt><dd>{num(sheet.stats.spa)}</dd></div>
+                <div><dt>Velocidad</dt><dd>{num(sheet.stats.spe)}</dd></div>
+                <div><dt>Daño</dt><dd>×{num(sheet.power, 2)}</dd></div>
+              </dl>
+              <button type="button" className="btn btn-ink" onClick={() => setDialog('boss')}>Cambiar de jefe</button>
+            </div>
+            <div className="plate-art"><Art species={bossSpecies} shiny={conditions.stage === 6} /></div>
+          </section>
+          <div className="conditions" role="group" aria-label="Condiciones del combate">
+            {boss.set === 'elite' && (
+              <label className="inline-field">Etapa
+                <select value={conditions.stage} onChange={e => setConditions({ stage: Number(e.target.value) })}>
+                  {[6, 5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n === 6 ? 'VI ✦ (shiny)' : STAGE[n]}</option>)}
+                </select>
+              </label>
+            )}
+            <label className="inline-field">Momento
+              <select value={conditions.phase} onChange={e => setConditions({ phase: e.target.value as Phase })}>
+                {PHASES.map(p => <option key={p} value={p}>{PHASE[p]} ({PHASE_HOURS[p]})</option>)}
+              </select>
+            </label>
+            <label className="inline-field">Clima
+              <select value={conditions.weather} onChange={e => setConditions({ weather: e.target.value })}>
+                <option value="zone">El de la zona ({(boss.zone.weather ? WEATHER[boss.zone.weather] : WEATHER.none).toLowerCase()})</option>
+                {Object.entries(WEATHER).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+              </select>
+            </label>
+            <p className="mods">{mods || 'Sin cambios en el daño'}{conditions.weather !== 'zone' && '. Clima hipotético: esta zona no lo tiene.'}</p>
+          </div>
+
+          <div className="bench">
+            <Team
+              game={game} dex={dex} team={team} issues={issues} onChange={setTeam}
+              onPick={slot => setDialog({ pick: slot })} onEdit={slot => setDialog({ edit: slot })} onLibrary={() => setDialog('library')}
+            />
+            <ResultPanel
+              outcome={outcome} live={live} stale={stale} busy={busy} progress={progress} blocked={issues.length > 0} error={error} copied={copied}
+              onRun={n => void simulate(state, n)} onCancel={() => abort.current?.abort()} onPoster={() => setDialog('poster')} onLink={copyLink}
+            />
+            <div className="details">
+              {outcome && !stale && <Breakdown outcome={outcome} dex={dex} bossHp={sheet.hp} />}
+              <Swaps
+                team={team} conditions={conditions} stateKey={key} dex={dex} pool={pool} blocked={issues.length > 0 || busy}
+                onApply={next => { const s = { conditions, team: next }; if (outcome && !stale && !reference) setReference(outcome); setState(s); void simulate(s, 2000); }}
+              />
+              <Compare
+                outcome={outcome} reference={reference} stale={stale} dex={dex}
+                onPin={() => setReference(outcome)} onClear={() => setReference(null)}
+                onSwap={() => { const r = reference!; if (outcome && !stale) setReference(outcome); setState({ conditions: r.conditions, team: r.team }); setOutcome(r); }}
+                onRunReference={async () => {
+                  const [run] = await pool.runTeams([reference!.team], conditions, outcome!.run.trials, { detail: true });
+                  setReference({ team: reference!.team, conditions, run, key: encodeState({ team: reference!.team, conditions }, game) });
+                }}
+              />
+            </div>
+          </div>
+        </main>
+      )}
+      <footer className="foot">
+        <p>Datos de PokéCatch {meta.gameVersion} (build {meta.gameBuild}). Es una simulación, no una promesa: en el juego puedes tener mejor o peor suerte.</p>
+        <p>Hecho por aficionados, sin relación con PokéCatch ni con Nintendo. <a href="https://github.com/Ayerdi/pokecatch-calculator">Código en GitHub</a></p>
+      </footer>
+
+      {dialog === 'boss' && (
+        <BossPicker game={game} dex={dex} current={boss.id} onClose={() => setDialog(null)}
+          onPick={b => { setConditions({ bossId: b.id, weather: 'zone', ...(b.set === 'mega' ? { stage: 6 } : {}) }); setDialog(null); }} />
+      )}
+      {typeof dialog === 'object' && dialog && 'pick' in dialog && (
+        <MonPicker game={game} dex={dex} team={team} slot={dialog.pick} bossId={boss.id} onClose={() => setDialog(null)}
+          onPick={s => {
+            const old = team[dialog.pick];
+            setMember(dialog.pick, old?.id === s.id ? old : newMember(s.id, old?.bonus ?? team.find(m => m?.shiny)?.bonus));
+            setDialog(null);
+          }} />
+      )}
+      {typeof dialog === 'object' && dialog && 'edit' in dialog && team[dialog.edit] && (
+        <MemberEditor game={game} dex={dex} member={team[dialog.edit]!} conditions={conditions} sim={sim}
+          onSave={m => setMember(dialog.edit, m)} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'library' && (
+        <Library
+          saved={saved} current={key} examples={EXAMPLES} dex={dex} onClose={() => setDialog(null)}
+          describe={q => { const s = decodeState(q, game, WEATHER_OPTIONS); return s && { boss: dex.get(s.conditions.bossId)!.name, team: s.team }; }}
+          onSave={name => saveTeams([{ name, query: key, savedAt: new Date().toISOString() }, ...saved])}
+          onLoad={q => {
+            const s = decodeState(q, game, WEATHER_OPTIONS)!;
+            setState(s);
+            setDialog(null);
+            if (!teamIssues(s.team, s.conditions.bossId, dex).length) void simulate(s, 2000);
+          }}
+          onDelete={i => saveTeams(saved.filter((_, k) => k !== i))}
+        />
+      )}
+      {dialog === 'poster' && posterInput && <PosterDialog input={posterInput} onLink={copyLink} copied={copied} onClose={() => setDialog(null)} />}
+    </>
+  );
+}
