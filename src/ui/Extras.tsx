@@ -1,18 +1,21 @@
 import { useState } from 'react';
 import type { Dex } from '../core/legality.ts';
 import { num, pairedDiff, pp, rate, wilson } from '../core/stats.ts';
-import type { Conditions, Slot } from '../core/types.ts';
+import type { Owned } from '../core/owned.ts';
+import type { Conditions, Member, Slot } from '../core/types.ts';
 import { Art } from './art.tsx';
 import { Dialog } from './bits.tsx';
 import { natureShort, natureSpoken } from './labels.ts';
 import type { Outcome } from './Result.tsx';
 
-export function TeamStrip({ team, dex, natures = true }: { team: readonly Slot[]; dex: Dex; natures?: boolean }) {
+export function TeamStrip({ team, dex, natures = true, own }: { team: readonly Slot[]; dex: Dex; natures?: boolean; own?: Owned | null }) {
+  const missing = (m: Member) => !!own && !own.find(dex.get(m.id)!);
   return (
     <ul className="strip">
       {team.map((m, i) => m && (
-        <li key={i} title={dex.get(m.id)!.name}><Art species={dex.get(m.id)!} shiny={m.shiny} small /><span>{dex.get(m.id)!.name}</span>
+        <li key={i} title={dex.get(m.id)!.name} className={missing(m) ? 'is-missing' : undefined}><Art species={dex.get(m.id)!} shiny={m.shiny} small /><span>{dex.get(m.id)!.name}</span>
           {natures && m.nature && <em className="nature" aria-label={`naturaleza ${natureSpoken(m.nature)}`}>{natureShort(m.nature)}</em>}
+          {missing(m) && <small>Te falta</small>}
         </li>
       ))}
     </ul>

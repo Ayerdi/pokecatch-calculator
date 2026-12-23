@@ -53,13 +53,14 @@ export function Team({ game, dex, team, issues, onPick, onEdit, onChange, onLibr
             );
           }
           const s = dex.get(m.id)!;
-          const tuned = m.rank !== 5 || m.nature || m.ban.length > 0;
+          const tuned = m.rank !== 5 || m.level !== undefined || m.nature || m.ban.length > 0;
           return (
             <li key={i} className="slot">
               <button type="button" className="slot-main" onClick={() => onPick(i)} aria-label={`Cambiar ${s.name}`}>
                 <Art species={s} shiny={m.shiny} />
                 <span className="slot-name">{s.name}</span>
                 <Types species={s} game={game} />
+                {(m.level !== undefined || m.rank !== 5) && <small>Nv. {m.level ?? 100} · {m.rank ? `${m.rank} ★` : 'sin rango'}</small>}
                 <span className={m.nature ? 'nature' : 'nature is-neutral'} aria-label={`Naturaleza ${natureSpoken(m.nature)}`}>{m.nature ? natureLabel(m.nature) : 'Naturaleza neutra'}</span>
               </button>
               <button type="button" className="slot-remove" aria-label={`Quitar ${s.name}`} onClick={() => set(i, null)}>×</button>
@@ -108,8 +109,12 @@ export function MemberEditor({ game, dex, member, conditions, sim, onSave, onClo
             ))}
           </dl>
         </div>
-        <p className="hint">Estadísticas dentro del combate, a nivel 100 y con todo aplicado.</p>
+        <p className="hint">Estadísticas dentro del combate, a nivel {member.level ?? 100} y con todo aplicado.</p>
         <div className="editor-fields">
+          <label>Nivel
+            <input type="number" min={1} max={100} defaultValue={member.level ?? 100}
+              onChange={e => { const n = Math.floor(Number(e.target.value)); if (n >= 1 && n <= 100) onSave({ ...member, level: n < 100 ? n : undefined }); }} />
+          </label>
           <label>Rango
             <select value={member.rank} onChange={e => onSave({ ...member, rank: Number(e.target.value) })}>
               {[5, 4, 3, 2, 1, 0].map(n => <option key={n} value={n}>{n ? `${n} ★` : 'Sin rango'}</option>)}
@@ -128,6 +133,7 @@ export function MemberEditor({ game, dex, member, conditions, sim, onSave, onClo
             </select>
           </label>
         </div>
+        {member.nature?.levels && <p className="hint">La tuya está a medio entrenar: {natureSpoken(member.nature)}. Si la cambias aquí, se pone al máximo.</p>}
         {!!up !== !!down && <p className="hint hint-warn">Elige también la otra estadística: la naturaleza sube una y baja otra.</p>}
         <h3 className="group-title">Movimientos <span>{moves.length - member.ban.length} de {moves.length}</span></h3>
         <p className="hint">El juego elige el movimiento en cada turno. Desmarca los que tengas vetados.</p>

@@ -15,14 +15,18 @@ export const newMember = (id: number, bonus = DEFAULT_BONUS): Member =>
 export const bestTeamMembers = (t: BestTeam): Member[] =>
   t.team.map((id, i) => ({ ...newMember(id), nature: t.natures?.[i] ?? null }));
 
-/** `272`, `382.n` (sin shiny), `80.s12.r4.nae.x03` … Solo se escribe lo que cambia. */
+/** `272`, `382.n` (sin shiny), `80.s12.r4.l72.gae.x03`, `80.gae~a904` (naturaleza a medio entrenar)… Solo se escribe lo que cambia. */
 function encodeMember(m: Slot, game: Game): string {
   if (!m) return '0';
   const parts = [String(m.id)];
   if (!m.shiny) parts.push('n');
   else if (Math.round(m.bonus * 100) !== 10) parts.push(`s${Math.round(m.bonus * 100)}`);
   if (m.rank !== 5) parts.push(`r${m.rank}`);
-  if (m.nature) parts.push(`g${STAT_CODE[m.nature.up]}${STAT_CODE[m.nature.down]}`);
+  if (m.level !== undefined && m.level < 100) parts.push(`l${m.level}`);
+  if (m.nature) {
+    const levels = Object.entries(m.nature.levels ?? {}).map(([k, v]) => `${STAT_CODE[k as BoostStat]}${Math.round(v * 100)}`);
+    parts.push(`g${STAT_CODE[m.nature.up]}${STAT_CODE[m.nature.down]}${m.nature.levels ? `~${levels.join('')}` : ''}`);
+  }
   if (m.ban.length) {
     const moves = game.species.find(s => s.id === m.id)?.battleMoves ?? [];
     const idx = m.ban.map(key => moves.indexOf(key)).filter(i => i >= 0);
@@ -40,9 +44,15 @@ function decodeMember(text: string, game: Game): Slot {
     if (part === 'n') m.shiny = false;
     else if (part[0] === 's' && /^\d+$/.test(value)) m.bonus = Math.min(20, Number(value)) / 100;
     else if (part[0] === 'r' && /^[0-5]$/.test(value)) m.rank = Number(value);
+    else if (part[0] === 'l' && /^\d{1,2}$/.test(value) && Number(value)) m.level = Number(value);
     else if (part[0] === 'g') {
       const [up, down] = [CODE_STAT[value[0]], CODE_STAT[value[1]]];
-      if (up && down && up !== down) m.nature = { up, down };
+      if (!up || !down || up === down) continue;
+      m.nature = { up, down };
+      if (value[2] === '~') {
+        const levels = [...value.slice(3).matchAll(/([adefv])(\d{1,4})/g)].map(([, k, v]): [BoostStat, number] => [CODE_STAT[k], Math.min(25, Number(v) / 100)]);
+        m.nature.levels = Object.fromEntries(levels.filter(([k, v]) => k !== down && v > 0).slice(0, 2));
+      }
     } else if (part[0] === 'x') {
       m.ban = [...new Set(value.split('-').map(i => species.battleMoves[Number(i)]).filter(Boolean))];
     }

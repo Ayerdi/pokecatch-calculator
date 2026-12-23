@@ -55,7 +55,7 @@ export async function searchSwaps({ team, swaps, conditions, sim, natures, run, 
   const round = meter(run, plan, onProgress);
   // Cada opción acumula lo que ha hecho en todas las rondas: con pocas tiradas, una mala racha borraría a una buena.
   const tally = new Map<Swap, Map<string, { sum: number; trials: number }>>();
-  const keyOf = (n: Nature | null) => (n ? `${n.up}/${n.down}` : '');
+  const keyOf = (n: Nature | null) => (n ? `${n.up}/${n.down}/${Object.entries(n.levels ?? {})}` : '');
   const mean = (o: Option) => {
     const t = tally.get(o.swap)!.get(keyOf(o.nature))!;
     return t.sum / t.trials;
@@ -83,10 +83,12 @@ export async function searchSwaps({ team, swaps, conditions, sim, natures, run, 
     if (!likely.has(id)) likely.set(id, likelyNatures(sim, id, conditions));
     return likely.get(id)!;
   };
-  const screen: Option[] = swaps.flatMap(swap => (natures ? guess(swap).slice(0, 2) : [null]).map(nature => ({ swap, nature })));
+  // Sin buscar naturalezas, cada uno entra con la que trae.
+  const asIs = (swap: Swap) => swap.team[swap.slot].nature;
+  const screen: Option[] = swaps.flatMap(swap => (natures ? guess(swap).slice(0, 2) : [asIs(swap)]).map(nature => ({ swap, nature })));
   let picks = await pass(screen, natures ? budget.screen : budget.plainScreen, SEEDS.screen, keepCount, `Probando ${swaps.length} cambios`);
   picks = await pass(
-    picks.flatMap(({ swap }) => (natures ? [null, ...guess(swap)] : [null]).map(nature => ({ swap, nature }))),
+    picks.flatMap(({ swap }) => (natures ? [null, ...guess(swap)] : [asIs(swap)]).map(nature => ({ swap, nature }))),
     natures ? budget.confirm : budget.plainConfirm, SEEDS.confirm, finalists, `Repitiendo los ${keepCount} mejores`,
   );
   const gains = new Map<Swap, Gain>();

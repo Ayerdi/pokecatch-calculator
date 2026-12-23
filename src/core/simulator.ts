@@ -8,7 +8,7 @@ import type { Conditions, Game, Member, RunStats } from './types.ts';
 const SEED_STEP = 104729;
 
 export function tasteOf(member: Member) {
-  return member.nature ? { up: { [member.nature.up]: 25 }, h: member.nature.down } : undefined;
+  return member.nature ? { up: member.nature.levels ?? { [member.nature.up]: 25 }, h: member.nature.down } : undefined;
 }
 
 /** Con `module` (el núcleo en WebAssembly) `run` va mucho más rápido y da lo mismo, tirada a tirada. */
@@ -40,7 +40,7 @@ export function createSimulator(game: Game, module?: WebAssembly.Module) {
 
   function unitOptions(member: Member, eliteTier: number) {
     return {
-      level: 100, shiny: member.shiny, shinyBonus: member.bonus,
+      level: member.level ?? 100, shiny: member.shiny, shinyBonus: member.bonus,
       rank: E.combatRank(member.rank, { kind: 'elite', eliteTier }), zone: true,
       taste: tasteOf(member), ban: member.ban.length ? member.ban : undefined,
     };

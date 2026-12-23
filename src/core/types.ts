@@ -31,12 +31,18 @@ export interface Meta {
   gameVersion: string; gameBuild: string; checkedAt: string; importedAt: string;
   engineSha256: string; counts: { species: number; moves: number; bosses: number };
 }
-export interface Nature { up: BoostStat; down: BoostStat }
+export interface Nature {
+  up: BoostStat; down: BoostStat;
+  /** Solo si no está entrenada a tope: cuánto lleva cada estadística que sube, de 0 a 25. Sin esto, `up` va al máximo. */
+  levels?: Partial<Record<BoostStat, number>>;
+}
 export interface Member {
   id: number; shiny: boolean;
   /** Bonus del Shinydex, de 0 a 0,2. Lo indica la persona; nunca se deduce. */
   bonus: number;
   rank: number;
+  /** Sin él, nivel 100. */
+  level?: number;
   nature: Nature | null;
   /** Movimientos vetados. */
   ban: string[];

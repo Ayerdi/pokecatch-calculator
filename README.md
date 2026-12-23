@@ -15,6 +15,7 @@ Monta un equipo de seis, elige jefe y mira cuántas veces gana. Simula el combat
 - **Qué naturaleza le va a cada uno:** ajusta las del equipo entero y puede respetar las que ya hayas puesto.
 - **Comparar:** fija un equipo como referencia y mide la diferencia con las mismas tiradas.
 - **Mejores equipos:** el mejor que ha encontrado la calculadora contra cada jefe, con las naturalezas incluidas. «¿Te falta alguno?» dice con quién sustituir a cada uno y cuánto pierdes.
+- **Mis Pokémon:** trae tu partida con un botón de marcadores o pegándola. Los tuyos salen primero al elegir, los cambios pueden buscarse solo entre ellos, ves qué te falta de cada equipo recomendado y busca los seis que mejor te van contra un jefe.
 - **Compartir:** tarjeta PNG de 1800 × 2250, clara u oscura, y un enlace que lleva dentro el equipo y las condiciones.
 
 ## Cómo calcula
@@ -73,10 +74,18 @@ Con el equipo elegido, `npm run data:subs` busca sustitutos para cada miembro: t
 
 Manda el porcentaje de victorias. A igualdad, gana el que acaba antes. No es una demostración: hay demasiadas combinaciones de seis para probarlas todas. Donde el equipo ya gana casi el 100 %, no queda margen para otro mejor.
 
+### Mis Pokémon
+
+El juego guarda la partida en el `localStorage` de su web, así que ninguna otra página puede leerla. El botón de marcadores se pulsa con el juego abierto: abre la calculadora y se la pasa con `postMessage`, de pestaña a pestaña. La calculadora solo acepta el mensaje si viene de la web del juego y de la pestaña que la ha abierto. No hay servidor y la partida no se toca.
+
+`src/core/save.ts` lee los dos formatos, normal y comprimido, y guarda solo especie, nivel, brillo, rango, naturaleza y vetos, más el Shinydex por región. Una naturaleza a medio entrenar se respeta tal cual (`levels`). `test/save.test.ts` lo compara con lo que devuelve el código del juego para una partida inventada: Shinydex por región y estadísticas de cada Pokémon.
+
+`src/core/my-team.ts` busca el mejor equipo con ellos, unos 2,7 millones de combates con 700 Pokémon.
+
 ### Límites
 
 - Hace falta el equipo completo. Con menos de seis, el juego cambia el ritmo de la furia y eso no está modelado.
-- El Shinydex lo pones tú. No se deduce de nada.
+- Sin importar la partida, el Shinydex lo pones tú.
 - El intervalo cubre el azar, no un posible fallo o cambio en las reglas.
 - El juego distingue mañana, día y noche. Mañana y día pelean igual.
 - El clima de cada zona es fijo. Cambiarlo es una hipótesis.

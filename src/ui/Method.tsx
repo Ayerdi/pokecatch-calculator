@@ -30,10 +30,13 @@ export function Method({ meta }: { meta: Meta }) {
       <p>Antes de publicarlos, se pulsan los botones de «Recomiéndame un cambio» y «Buscar naturalezas» en los 60. Si alguno propone algo mejor, ese equipo vuelve a la búsqueda.</p>
       <p>«¿Te falta alguno?» dice con quién sustituir a cada Pokémon. Se prueban todos los cambios legales de ese hueco, con las 20 naturalezas en los finalistas y siempre midiendo el equipo entero. Si alguno pierde menos de medio punto, sale como «casi igual». Si no hay ninguno, verás el que menos pierde. Solo valen de uno en uno: con dos cambios a la vez, simula el equipo.</p>
       <p>No es una demostración de que no exista otro mejor. Donde el equipo gana casi el 100 % da igual, porque no queda margen. En los jefes donde no llega, puede haber alguno que se haya escapado.</p>
+      <h2>Tus Pokémon</h2>
+      <p>En «Mis Pokémon» puedes traer tu partida. La página lee la copia que el juego guarda en tu navegador, se queda con tus Pokémon y cuenta tu Shinydex por región con la misma regla que el juego. No modifica la partida ni la envía a ningún sitio. Cada uno pelea con su nivel, su rango, su naturaleza, aunque esté a medio entrenar, y sus movimientos vetados. Los prestados no cuentan.</p>
+      <p>«Buscar mi mejor equipo» parte de los que tengas del equipo recomendado y de los más fuertes, prueba todos los cambios de un Pokémon, el orden y miles de cambios de dos en dos. Lo repite desde tres equipos distintos y mide los mejores en 10.000 combates. Tampoco es una demostración: con muchos Pokémon puede escaparse uno parecido.</p>
       <h2>Qué se da por hecho</h2>
       <ul>
-        <li>Nivel 100 para todos y rango 5 si no lo cambias.</li>
-        <li>El Shinydex lo pones tú. Es el porcentaje que te da el juego por shinies registrados en la región de cada Pokémon, de 0 a 20 %. Si no lo sabes, 10 % es un punto medio.</li>
+        <li>Nivel 100 y rango 5 si no lo cambias ni usas los tuyos.</li>
+        <li>El Shinydex lo pones tú o sale de tu partida. Es el porcentaje que te da el juego por shinies registrados en la región de cada Pokémon, de 0 a 20 %. Si no lo sabes, 10 % es un punto medio.</li>
         <li>Élite VI es la versión shiny del jefe de Élite V. En las incursiones Mega se usan los PS, el daño, el clima y la furia propios de cada una.</li>
         <li>Mañana y día pelean igual. De noche, Fantasma y Siniestro pegan un 10 % más.</li>
         <li>Cada zona tiene su clima fijo. Puedes poner otro para curiosear, pero en el juego no te va a salir.</li>

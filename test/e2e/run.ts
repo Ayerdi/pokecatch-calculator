@@ -43,6 +43,8 @@ const noOverflow = async (page: Page, name: string) => {
 };
 /** Un equipo bueno sin naturalezas: tiene margen de mejora, así que sirve para probar las búsquedas. */
 const UNTUNED = '#/?jefe=73831&equipo=382,226,272,279,131,70801';
+const species: { id: number; name: string }[] = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../public/data/game.json'), 'utf8')).species;
+const dexName = (id: number) => species.find(s => s.id === id)!.name;
 const step = (text: string) => console.log('✔', text);
 
 async function desktop() {
@@ -361,10 +363,110 @@ async function mobile() {
   await page.context().close();
 }
 
+/** Importar la partida con el botón y pegándola, y usar esos Pokémon en el selector, los cambios y las búsquedas. */
+async function pc() {
+  const real = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../fixtures/partida.json'), 'utf8'));
+  const GAME = 'https://pokecatch-online.app/';
+  const page = await open('#/pc', { viewport: { width: 1360, height: 900 }, colorScheme: 'light' });
+  await shot(page, 'mis-pokemon-vacio');
+  const href = await page.locator('a[href^="javascript:"]').getAttribute('href');
+  const code = decodeURIComponent(href!.replace('javascript:', ''));
+  // Una web que hace de juego: misma dirección, con la partida inventada en su navegador.
+  const ctx = page.context();
+  await ctx.route(GAME, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Juego</title>' }));
+  const play = await ctx.newPage();
+  await play.goto(GAME);
+  play.once('dialog', d => { assert.match(d.message(), /Abre PokéCatch con tu partida/); void d.accept(); });
+  await play.evaluate(code);
+  const before = JSON.stringify(real.packed);
+  await play.evaluate(text => localStorage.setItem('gachamon-save-v1', text), before);
+  const [calc] = await Promise.all([ctx.waitForEvent('page'), play.evaluate(code)]);
+  calc.on('pageerror', e => problems.push(String(e)));
+  await calc.waitForSelector('#pc-title');
+  assert.equal(await calc.locator('#pc-title').innerText(), `${real.mons.length} Pokémon importados`);
+  assert.match((await calc.locator('.pc-regions').innerText()).replace(/\s+/g, ' '), /Hoenn \+16 % 100 de 125 shinies/);
+  assert.equal(await play.evaluate(() => localStorage.getItem('gachamon-save-v1')), before);
+  await calc.setViewportSize({ width: 1360, height: 900 });
+  await shot(calc, 'mis-pokemon');
+  step(`botón de marcadores: ${real.mons.length} Pokémon importados y la partida intacta`);
+
+  // Otra web que imite el mensaje no puede meter nada.
+  await calc.evaluate(() => postMessage({ pcc: 'partida', texto: '{"mons":[{"id":1}]}' }, '*'));
+  await calc.waitForTimeout(200);
+  assert.equal(await calc.locator('#pc-title').innerText(), `${real.mons.length} Pokémon importados`);
+
+  await calc.goto(`${URL_}${UNTUNED}`);
+  await settled(calc);
+  await calc.getByRole('button', { name: 'Cambiar Lapras' }).click();
+  const first = calc.locator('.mon-row').first();
+  assert.match(await first.innerText(), /Tuyo/);
+  await calc.getByRole('button', { name: 'Míos', exact: true }).click();
+  await calc.getByLabel('Buscar Pokémon').fill('slowbro');
+  await calc.waitForFunction(() => document.querySelectorAll('.mon-row').length === 2);
+  await shot(calc, 'selector-mios', false);
+  await calc.locator('.mon-row', { hasText: 'Nv. 72' }).waitFor();
+  await calc.keyboard.press('Escape');
+  step('en el selector salen primero los tuyos');
+
+  await calc.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await calc.waitForSelector('.swap-list li', { timeout: 120_000 });
+  assert.ok(await calc.getByLabel('Solo mis Pokémon').isChecked());
+  assert.ok(await calc.getByText('El que entra lleva la naturaleza que tiene en tu partida.').isVisible());
+  const names = new Set<string>(real.mons.map((m: any) => dexName(m.id)));
+  for (const n of await calc.locator('.swap-list .swap-pair b').allInnerTexts()) assert.ok(names.has(n), `${n} no es tuyo`);
+  step('los cambios salen solo de los tuyos');
+
+  await calc.getByRole('button', { name: 'Buscar mi mejor equipo' }).click();
+  await calc.waitForSelector('.mine-list > li', { timeout: 180_000 });
+  await calc.locator('.panel', { has: calc.locator('#mine-title') }).screenshot({ path: path.join(OUT, 'mi-mejor-equipo.png') });
+  const promised = await calc.locator('.mine-rate b').first().innerText();
+  await calc.locator('.mine-list > li').first().getByRole('button').click();
+  await settled(calc);
+  assert.equal(await calc.locator('.big-rate').innerText(), promised);
+  await shot(calc, 'equipo-mio', false);
+  step(`mi mejor equipo: ${promised}, la misma cifra al usarlo`);
+
+  // Pegando: una partida cortada avisa, y una buena sustituye a la anterior.
+  const best = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../public/data/best-teams.json'), 'utf8')).teams.find((t: any) => t.bossId === 73801);
+  await calc.goto(`${URL_}#/pc`);
+  await calc.getByLabel('Tu partida').fill(before.slice(0, 500));
+  await calc.getByRole('button', { name: 'Importar' }).click();
+  assert.match(await calc.getByRole('alert').innerText(), /no es una partida completa/);
+  await calc.getByLabel('Tu partida').fill(JSON.stringify({ mons: best.team.map((id: number) => ({ id, level: 100, rank: 3, shiny: true })) }));
+  await calc.getByRole('button', { name: 'Importar' }).click();
+  await calc.waitForFunction(() => document.querySelector('#pc-title')?.textContent === '6 Pokémon importados');
+  await calc.goto(`${URL_}#/equipos`);
+  await calc.waitForSelector('.best-list');
+  await shot(calc, 'mejores-con-los-mios', false);
+  await calc.getByLabel('Solo los que puedo montar').check();
+  const row = calc.locator('.best-list > li', { has: calc.getByRole('heading', { name: 'Mega Latias', exact: true }) });
+  assert.match(await row.innerText(), /Los tienes todos/);
+  await row.getByRole('button', { name: 'Cargar con los tuyos contra Mega Latias' }).click();
+  await settled(calc);
+  assert.equal(await calc.locator('.slot', { hasText: '3 ★' }).count(), 6);
+  step('pegar la partida y cargar un recomendado con los tuyos');
+
+  await calc.setViewportSize({ width: 390, height: 844 });
+  await calc.reload();
+  await settled(calc);
+  await noOverflow(calc, 'simular con los míos');
+  for (const hash of ['#/pc', '#/equipos']) {
+    await calc.goto(`${URL_}${hash}`);
+    await calc.waitForSelector('main.page');
+    await noOverflow(calc, hash);
+    await shot(calc, `movil-${hash.slice(2)}`, hash === '#/pc');
+  }
+  await calc.goto(`${URL_}#/pc`);
+  await calc.getByRole('button', { name: 'Borrarlos de aquí' }).click();
+  assert.equal(await calc.evaluate(() => localStorage.getItem('pcc.pc')), null);
+  step('móvil sin desbordes y borrar los Pokémon');
+  await ctx.close();
+}
+
 let failed = false;
 try {
   // ONLY=natures,mobile corre solo esos recorridos.
-  const all = { desktop, editing, library, natures, advice, published, fallback, version, subs, mobile };
+  const all = { desktop, editing, library, natures, advice, published, fallback, version, subs, pc, mobile };
   const only = process.env.ONLY?.split(',');
   await Promise.all(Object.entries(all).filter(([name]) => !only || only.includes(name)).map(([, run]) => run()));
   assert.deepEqual(problems, [], 'consola con avisos o errores');

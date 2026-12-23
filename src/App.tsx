@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { teamIssues, type Dex } from './core/legality.ts';
+import { ownedBox } from './core/owned.ts';
 import { isAbort, SimPool } from './core/pool.ts';
 import { bestTeamMembers, decodeState, encodeState, newMember, PHASES, type AppState } from './core/share.ts';
+import { readSave, type Box } from './core/save.ts';
 import { createSimulator } from './core/simulator.ts';
 import { num } from './core/stats.ts';
 import { variantOf, withSub } from './core/subs.ts';
@@ -9,7 +11,8 @@ import type { BestTeam, Conditions, Game, Member, Meta, Phase, RunStats, Slot, S
 import { Art, Types } from './ui/art.tsx';
 import { BestTeams } from './ui/BestTeams.tsx';
 import { Compare, Library, type SavedTeam } from './ui/Extras.tsx';
-import { NatureSearch, Swaps } from './ui/Search.tsx';
+import { MyPc } from './ui/MyPc.tsx';
+import { MyTeamSearch, NatureSearch, Swaps } from './ui/Search.tsx';
 import { modifiers, PHASE, PHASE_HOURS, REGION, STAGE, WEATHER, WEATHER_OPTIONS } from './ui/labels.ts';
 import { Method } from './ui/Method.tsx';
 import { BossPicker, MonPicker } from './ui/Pickers.tsx';
@@ -54,12 +57,12 @@ export function Root() {
   return <App {...data} />;
 }
 
-type Route = 'simular' | 'equipos' | 'metodo';
-const NAV: [Route, string][] = [['simular', 'Simular'], ['equipos', 'Mejores equipos'], ['metodo', 'Cómo se calcula']];
-/** #/?jefe=…  ·  #/equipos  ·  #/metodo */
+type Route = 'simular' | 'equipos' | 'pc' | 'metodo';
+const NAV: [Route, string][] = [['simular', 'Simular'], ['equipos', 'Mejores equipos'], ['pc', 'Mis Pokémon'], ['metodo', 'Cómo se calcula']];
+/** #/?jefe=…  ·  #/equipos  ·  #/pc  ·  #/metodo */
 function readHash(): { route: Route; query: string } {
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
-  return { route: path === 'equipos' || path === 'metodo' ? path : 'simular', query };
+  return { route: path === 'equipos' || path === 'pc' || path === 'metodo' ? path : 'simular', query };
 }
 
 function App({ game, meta, best, dex }: Data) {
@@ -79,6 +82,12 @@ function App({ game, meta, best, dex }: Data) {
   const [copied, setCopied] = useState(false);
   const [dialog, setDialog] = useState<null | 'boss' | 'library' | 'poster' | { pick: number } | { edit: number }>(null);
   const [saved, setSaved] = useState<SavedTeam[]>(() => store.get('pcc.teams', []));
+  const [box, setBox] = useState<Box | null>(() => {
+    const kept = store.get<Box | null>('pcc.pc', null);
+    // Una forma que ya no esté en el juego no debe tirar la página.
+    return kept?.members ? { ...kept, members: kept.members.filter(m => dex.has(m.id)) } : null;
+  });
+  const own = useMemo(() => (box?.members.length ? ownedBox(box.members, game, dex) : null), [box, game, dex]);
   const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? 'light');
   const [natureRequest, setNatureRequest] = useState(0);
   const [swapRequest, setSwapRequest] = useState(0);
@@ -162,8 +171,9 @@ function App({ game, meta, best, dex }: Data) {
       setTimeout(() => setCopied(false), 2000);
     } catch { prompt('Copia el enlace:', link); }
   };
-  const loadBest = async (t: BestTeam, then: 'load' | 'poster' | 'natures', change?: { slot: number; sub: Sub }) => {
+  const loadBest = async (t: BestTeam, then: 'load' | 'mine' | 'poster' | 'natures', change?: { slot: number; sub: Sub }) => {
     const next = bestState(t, change);
+    if (then === 'mine') next.team = next.team.map(m => own?.find(dex.get(m!.id)!) ?? m);
     booted.current = true;
     setState(next);
     location.hash = `#/?${encodeState(next, game)}`;
@@ -178,6 +188,15 @@ function App({ game, meta, best, dex }: Data) {
     void simulate(target, DEFAULT_TRIALS);
   };
   const saveTeams = (list: SavedTeam[]) => { setSaved(list); store.set('pcc.teams', list); };
+  const importSave = (text: string): string | null => {
+    try {
+      const next = readSave(text, game);
+      setBox(next);
+      store.set('pcc.pc', next);
+      return null;
+    } catch (e) { return e instanceof Error ? e.message : 'No se ha podido leer la partida.'; }
+  };
+  const forget = () => { setBox(null); try { localStorage.removeItem('pcc.pc'); } catch { /* da igual */ } };
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = next;
@@ -211,7 +230,8 @@ function App({ game, meta, best, dex }: Data) {
       </header>
 
       {outdated && <p className="notice" role="status">El juego se ha actualizado después de {meta.gameVersion}, la última versión que hemos revisado. Si ha cambiado algo del combate, estas cifras pueden no cuadrar.</p>}
-      {route === 'equipos' && <BestTeams game={game} dex={dex} teams={best} onLoad={loadBest} />}
+      {route === 'equipos' && <BestTeams game={game} dex={dex} teams={best} own={own} onLoad={loadBest} />}
+      {route === 'pc' && <MyPc game={game} dex={dex} box={box} onImport={importSave} onForget={forget} />}
       {route === 'metodo' && <Method meta={meta} />}
       {route === 'simular' && (
         <main id="main" tabIndex={-1}>
@@ -271,8 +291,11 @@ function App({ game, meta, best, dex }: Data) {
             />
             <div className="details">
               {outcome && !stale && <Breakdown outcome={outcome} dex={dex} bossHp={sheet.hp} />}
+              <MyTeamSearch
+                own={own} recommended={recommended} bossName={bossSpecies.name} conditions={conditions} dex={dex} pool={pool} blocked={busy} onApply={applyTeam}
+              />
               <Swaps
-                team={team} conditions={conditions} stateKey={key} dex={dex} sim={sim} pool={pool} blocked={issues.length > 0 || busy}
+                own={own} team={team} conditions={conditions} stateKey={key} dex={dex} sim={sim} pool={pool} blocked={issues.length > 0 || busy}
                 request={swapRequest} onRequestDone={() => setSwapRequest(0)} onApply={applyTeam}
               />
               <NatureSearch
@@ -302,10 +325,10 @@ function App({ game, meta, best, dex }: Data) {
           onPick={b => { setConditions({ bossId: b.id, weather: 'zone', ...(b.set === 'mega' ? { stage: 6 } : {}) }); setDialog(null); }} />
       )}
       {typeof dialog === 'object' && dialog && 'pick' in dialog && (
-        <MonPicker game={game} dex={dex} team={team} slot={dialog.pick} bossId={boss.id} onClose={() => setDialog(null)}
-          onPick={s => {
+        <MonPicker game={game} dex={dex} team={team} slot={dialog.pick} bossId={boss.id} own={own} onClose={() => setDialog(null)}
+          onPick={(s, mine) => {
             const old = team[dialog.pick];
-            setMember(dialog.pick, old?.id === s.id ? old : newMember(s.id, old?.bonus ?? team.find(m => m?.shiny)?.bonus));
+            setMember(dialog.pick, mine ?? (old?.id === s.id ? old : newMember(s.id, old?.bonus ?? team.find(m => m?.shiny)?.bonus)));
             setDialog(null);
           }} />
       )}

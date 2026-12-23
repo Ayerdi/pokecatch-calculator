@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Dex } from '../core/legality.ts';
+import { searchMyTeam, type MyTeam } from '../core/my-team.ts';
 import { sameNature } from '../core/natures.ts';
+import type { Owned } from '../core/owned.ts';
 import { isAbort, type SimPool } from '../core/pool.ts';
 import { clearDiff, NATURE_BUDGET, searchNatures, searchSwaps, SWAP_BUDGET, type NatureRow, type OnProgress, type Runner, type SwapResult } from '../core/search.ts';
 import type { Simulator } from '../core/simulator.ts';
 import { num, pp, rate } from '../core/stats.ts';
 import { legalSwaps } from '../core/swaps.ts';
-import type { Conditions, Member, RunStats, Slot } from '../core/types.ts';
+import type { BestTeam, Conditions, Member, RunStats, Slot } from '../core/types.ts';
 import { Art } from './art.tsx';
 import { Progress } from './bits.tsx';
+import { TeamStrip } from './Extras.tsx';
 import { natureLabel, natureSpoken } from './labels.ts';
 
 /** Una búsqueda cancelable sobre los workers. Al salir de la página se cancela sola. */
@@ -55,8 +58,70 @@ function Status({ search }: { search: Search }) {
 }
 const names = (list: string[]) => new Intl.ListFormat('es', { type: 'conjunction' }).format(list);
 
-export function Swaps({ team, conditions, stateKey, dex, sim, pool, blocked, request, onRequestDone, onApply }: {
-  team: Slot[]; conditions: Conditions; stateKey: string; dex: Dex; sim: Simulator; pool: SimPool; blocked: boolean;
+export function MyTeamSearch({ own, recommended, bossName, conditions, dex, pool, blocked, onApply }: {
+  own: Owned | null; recommended: BestTeam | undefined; bossName: string; conditions: Conditions; dex: Dex; pool: SimPool; blocked: boolean;
+  onApply: (team: Member[]) => void;
+}) {
+  const [found, setFound] = useState<{ key: string; own: Owned; teams: MyTeam[]; tried: number } | null>(null);
+  const search = useSearch(pool, conditions);
+  const key = Object.values(conditions).join();
+  // La búsqueda es de un jefe concreto: si cambia, lo que haya en marcha ya no sirve.
+  useEffect(() => search.cancel, [key, own]);
+  if (!own) {
+    return (
+      <section className="panel" aria-labelledby="mine-title">
+        <h2 id="mine-title">El mejor equipo con los tuyos</h2>
+        <p>Importa tu partida y busca los seis que mejor te van contra {bossName}, con el nivel, el rango y el Shinydex que tienen.</p>
+        <a className="btn" href="#/pc">Importar mis Pokémon</a>
+      </section>
+    );
+  }
+  async function go() {
+    setFound(null);
+    const mine = own!;
+    const seed = recommended?.team.map(id => mine.find(dex.get(id)!)).filter(m => m !== undefined) ?? [];
+    const result = await search.start((run, onProgress) => searchMyTeam({ fighters: mine.fighters, seeds: [seed], bossId: conditions.bossId, dex, run, onProgress }));
+    if (result) setFound({ key, own: mine, ...result });
+  }
+  const current = found?.key === key && found.own === own ? found : null;
+  // La cifra publicada es de Élite VI, de día y con el clima de la zona.
+  const usual = conditions.stage === 6 && conditions.weather === 'zone' && conditions.phase !== 'night';
+  return (
+    <section className="panel" aria-labelledby="mine-title">
+      <div className="section-head"><h2 id="mine-title">El mejor equipo con los tuyos</h2></div>
+      <p>Busca entre los Pokémon de tu partida los seis que más ganan a {bossName}, tal como los tienes ahora.</p>
+      {search.progress
+        ? <button type="button" className="btn" onClick={search.cancel}>Cancelar</button>
+        : <button type="button" className="btn btn-main" disabled={blocked} onClick={() => void go()}>Buscar mi mejor equipo</button>}
+      <Status search={search} />
+      {current && !current.teams.length && <p className="hint hint-warn" role="status">Con lo que tienes no sale un equipo legal de seis.</p>}
+      {current && current.teams.length > 0 && (
+        <>
+          <ol className="mine-list" role="status">
+            {current.teams.map(({ team, run }, i) => (
+              <li key={i}>
+                <span className="mine-rate"><b>{rate(run.wins / run.trials)}</b><small>{i ? 'Otra opción' : 'El mejor'}</small></span>
+                <TeamStrip team={team} dex={dex} />
+                <button type="button" className={i ? 'btn' : 'btn btn-main'} onClick={() => onApply(team)} aria-label={`Usar el equipo que gana el ${rate(run.wins / run.trials)}`}>Usar este</button>
+              </li>
+            ))}
+          </ol>
+          {current.teams[0].run.wins / current.teams[0].run.trials < 0.01 && (
+            <p>Con lo que tienes ahora, este jefe te gana casi siempre. Mira en Mejores equipos quién va bien contra él y súbele el rango.</p>
+          )}
+          <p className="hint">
+            {num(current.tried)} equipos probados, y {num(current.teams[0].run.trials)} combates con cada uno de estos.
+            {usual && recommended?.measured && ` El recomendado, con los seis a tope, gana el ${rate(recommended.measured.wins / recommended.measured.trials)}.`}
+            {' '}Van con la naturaleza que tienen: cuando elijas uno, mira más abajo cuál le iría mejor a cada uno. Puede haber otro equipo parecido que se haya escapado.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+export function Swaps({ own, team, conditions, stateKey, dex, sim, pool, blocked, request, onRequestDone, onApply }: {
+  own: Owned | null; team: Slot[]; conditions: Conditions; stateKey: string; dex: Dex; sim: Simulator; pool: SimPool; blocked: boolean;
   /** Mayor que 0 cuando se pide desde el resultado: busca en los seis huecos sin más clics. */
   request: number; onRequestDone: () => void; onApply: (team: Member[]) => void;
 }) {
@@ -64,7 +129,9 @@ export function Swaps({ team, conditions, stateKey, dex, sim, pool, blocked, req
   const [mega, setMega] = useState(true);
   const [legend, setLegend] = useState(true);
   const [natures, setNatures] = useState(true);
-  const [found, setFound] = useState<{ key: string; base: RunStats; rows: SwapResult[]; tried: number; team: Member[]; natures: boolean } | null>(null);
+  const [onlyMine, setOnlyMine] = useState(true);
+  const mine = own && onlyMine ? own : null;
+  const [found, setFound] = useState<{ key: string; base: RunStats; rows: SwapResult[]; tried: number; team: Member[]; natures: boolean; mine: boolean } | null>(null);
   const search = useSearch(pool, conditions);
 
   const section = useRef<HTMLElement>(null);
@@ -73,11 +140,12 @@ export function Swaps({ team, conditions, stateKey, dex, sim, pool, blocked, req
     const members = team as Member[];
     const shiny = members.filter(m => m.shiny).map(m => m.bonus);
     const swaps = legalSwaps(members, conditions.bossId, dex, {
-      slots: target < 0 ? [0, 1, 2, 3, 4, 5] : [target], allowMega: mega, allowLegend: legend, bonus: shiny.length ? Math.min(...shiny) : 0.1,
+      slots: target < 0 ? [0, 1, 2, 3, 4, 5] : [target], allowMega: mega, allowLegend: legend, bonus: shiny.length ? Math.min(...shiny) : 0.1, mine: mine?.fighters,
     });
+    const tune = natures && !mine;
     setFound(null);
-    const result = await search.start((run, onProgress) => searchSwaps({ team: members, swaps, conditions, sim, natures, run, onProgress }));
-    if (result) setFound({ key: stateKey, ...result, tried: swaps.length, team: members, natures });
+    const result = await search.start((run, onProgress) => searchSwaps({ team: members, swaps, conditions, sim, natures: tune, run, onProgress }));
+    if (result) setFound({ key: stateKey, ...result, tried: swaps.length, team: members, natures: tune, mine: !!mine });
   }
   const current = found?.key === stateKey ? found : null;
   useEffect(() => {
@@ -93,7 +161,9 @@ export function Swaps({ team, conditions, stateKey, dex, sim, pool, blocked, req
   return (
     <section className="panel" aria-labelledby="swaps-title" ref={section}>
       <div className="section-head"><h2 id="swaps-title">Qué cambio te ayuda más</h2></div>
-      <p>Prueba a sustituir un solo Pokémon por cualquier otro legal, shiny y de rango 5, y se queda con los que más ganan. También busca la naturaleza del que entra.</p>
+      <p>{mine
+        ? 'Prueba a sustituir un solo Pokémon por cada uno de los tuyos, tal como los tienes, y se queda con los que más ganan.'
+        : 'Prueba a sustituir un solo Pokémon por cualquier otro legal, shiny y de rango 5, y se queda con los que más ganan. También busca la naturaleza del que entra.'}</p>
       <div className="swap-tools">
         <label className="inline-field">Sustituir a
           <select value={slot} onChange={e => setSlot(Number(e.target.value))}>
@@ -101,9 +171,10 @@ export function Swaps({ team, conditions, stateKey, dex, sim, pool, blocked, req
             {team.map((m, i) => m && <option key={i} value={i}>{dex.get(m.id)!.name}</option>)}
           </select>
         </label>
+        {own && <label className="check"><input type="checkbox" checked={onlyMine} onChange={e => setOnlyMine(e.target.checked)} />Solo mis Pokémon</label>}
         <label className="check"><input type="checkbox" checked={mega} onChange={e => setMega(e.target.checked)} />Con Megas</label>
         <label className="check"><input type="checkbox" checked={legend} onChange={e => setLegend(e.target.checked)} />Con legendarios</label>
-        <label className="check"><input type="checkbox" checked={natures} onChange={e => setNatures(e.target.checked)} />Con naturalezas</label>
+        {!mine && <label className="check"><input type="checkbox" checked={natures} onChange={e => setNatures(e.target.checked)} />Con naturalezas</label>}
         {search.progress
           ? <button type="button" className="btn" onClick={search.cancel}>Cancelar</button>
           : <button type="button" className="btn btn-main" disabled={blocked} onClick={() => void go(slot)}>Buscar</button>}
@@ -132,12 +203,12 @@ export function Swaps({ team, conditions, stateKey, dex, sim, pool, blocked, req
                 <li key={`${swap.slot}-${swap.species.id}`}>
                   <span className="swap-pair">
                     <Art species={out} shiny={current.team[swap.slot].shiny} small className="is-out" />
-                    <Art species={swap.species} shiny small />
+                    <Art species={swap.species} shiny={swap.team[swap.slot].shiny} small />
                     <span>
                       <small>{out.name} por</small><b>{swap.species.name}</b>
                       <span className={nature ? 'nature' : 'nature is-neutral'}>
-                        {nature ? <><span aria-hidden="true">{natureLabel(nature)}</span><span className="sr-only">Naturaleza: {natureSpoken(nature)}</span> ({pp(gain!.mean)} frente a neutra)</>
-                          : gain ? 'Neutra: ninguna otra mejora con claridad' : 'Neutra: no se han probado otras'}
+                        {nature ? <><span aria-hidden="true">{natureLabel(nature)}</span><span className="sr-only">Naturaleza: {natureSpoken(nature)}</span>{gain && ` (${pp(gain.mean)} frente a neutra)`}</>
+                          : gain ? 'Neutra: ninguna otra mejora con claridad' : current.mine ? 'Naturaleza neutra' : 'Neutra: no se han probado otras'}
                       </span>
                     </span>
                   </span>
@@ -152,7 +223,7 @@ export function Swaps({ team, conditions, stateKey, dex, sim, pool, blocked, req
             La primera criba es rápida: puede escaparse algún cambio parecido a los de la lista.
           </p>
           <p className="hint">
-            {current.natures ? 'Solo se ha buscado la naturaleza del que entra.' : 'No se ha buscado ninguna naturaleza.'} Los demás pelean con la que tienen puesta
+            {current.mine ? 'El que entra lleva la naturaleza que tiene en tu partida.' : current.natures ? 'Solo se ha buscado la naturaleza del que entra.' : 'No se ha buscado ninguna naturaleza.'} Los demás pelean con la que tienen puesta
             {neutral.length ? `, que es neutra en ${names(neutral)}` : ''}. Para ajustarlos, usa la búsqueda de abajo.
           </p>
         </>

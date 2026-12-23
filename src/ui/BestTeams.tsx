@@ -2,16 +2,17 @@ import { useState } from 'react';
 import type { Dex } from '../core/legality.ts';
 import { bestTeamMembers } from '../core/share.ts';
 import { num, rate, wilson } from '../core/stats.ts';
+import type { Owned } from '../core/owned.ts';
 import type { BestTeam, Game, Sub } from '../core/types.ts';
 import { Art, Types } from './art.tsx';
 import { TeamStrip } from './Extras.tsx';
 import { fold, natureShort, natureSpoken } from './labels.ts';
 
 const FILTERS = [['all', 'Todos'], ['mega', 'Incursiones Mega'], ['elite', 'Élite']] as const;
-type OnLoad = (t: BestTeam, then: 'load' | 'poster' | 'natures', change?: { slot: number; sub: Sub }) => void;
+type OnLoad = (t: BestTeam, then: 'load' | 'mine' | 'poster' | 'natures', change?: { slot: number; sub: Sub }) => void;
 
 /** Con quién sustituir a cada uno. Cerrado de entrada: lo que se recomienda es el equipo de arriba. */
-function Subs({ t, dex, boss, onLoad }: { t: BestTeam; dex: Dex; boss: string; onLoad: OnLoad }) {
+function Subs({ t, dex, boss, own, onLoad }: { t: BestTeam; dex: Dex; boss: string; own: Owned | null; onLoad: OnLoad }) {
   const [open, setOpen] = useState(false);
   const { slots, trials } = t.subs!;
   return (
@@ -33,7 +34,7 @@ function Subs({ t, dex, boss, onLoad }: { t: BestTeam; dex: Dex; boss: string; o
                         <button key={sub.id} type="button" onClick={() => onLoad(t, 'load', { slot, sub })}
                           aria-label={`Cargar con ${s.name} en lugar de ${out.name}: ${rate(sub.wins / trials)}, naturaleza ${natureSpoken(sub.nature)}`}>
                           <Art species={s} shiny small />
-                          <span><b>{s.name}</b><em className={sub.nature ? 'nature' : 'nature is-neutral'}>{natureShort(sub.nature)}</em><small>{rate(sub.wins / trials)}</small></span>
+                          <span><b>{s.name}</b><em className={sub.nature ? 'nature' : 'nature is-neutral'}>{natureShort(sub.nature)}</em><small>{rate(sub.wins / trials)}{own?.find(s) && ', lo tienes'}</small></span>
                         </button>
                       );
                     })}
@@ -52,16 +53,19 @@ function Subs({ t, dex, boss, onLoad }: { t: BestTeam; dex: Dex; boss: string; o
   );
 }
 
-export function BestTeams({ game, dex, teams, onLoad }: {
-  game: Game; dex: Dex; teams: BestTeam[]; onLoad: OnLoad;
+export function BestTeams({ game, dex, teams, own, onLoad }: {
+  game: Game; dex: Dex; teams: BestTeam[]; own: Owned | null; onLoad: OnLoad;
 }) {
   const [filter, setFilter] = useState<'all' | 'mega' | 'elite'>('all');
   const [query, setQuery] = useState('');
   const [order, setOrder] = useState<'hard' | 'dex'>('hard');
+  const [ready, setReady] = useState(false);
+  const owned = (t: BestTeam) => (own ? t.team.filter(id => own.find(dex.get(id)!)).length : 0);
   const tried = teams.reduce((a, t) => a + (t.search?.candidates ?? 0), 0);
   const sure = teams.filter(t => t.search && t.search.wins / t.search.trials > 0.999).length;
   const shown = teams
     .map(t => ({ t, boss: game.bosses.find(b => b.id === t.bossId)!, s: dex.get(t.bossId)!, p: t.measured!.wins / t.measured!.trials }))
+    .filter(r => !own || !ready || owned(r.t) === 6)
     .filter(r => filter === 'all' || r.boss.set === filter)
     .filter(r => fold(`${r.s.name} ${r.boss.place} ${r.t.team.map(id => dex.get(id)!.name).join(' ')}`).includes(fold(query.trim())))
     .sort((a, b) => (order === 'hard' ? a.p - b.p || b.t.measured!.rounds - a.t.measured!.rounds : a.s.num - b.s.num || a.s.id - b.s.id));
@@ -83,13 +87,14 @@ export function BestTeams({ game, dex, teams, onLoad }: {
         <div className="segmented" role="group" aria-label="Tipo de jefe">
           {FILTERS.map(([k, label]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{label}</button>)}
         </div>
+        {own && <label className="check"><input type="checkbox" checked={ready} onChange={e => setReady(e.target.checked)} />Solo los que puedo montar</label>}
         <label className="inline-field">Orden
           <select value={order} onChange={e => setOrder(e.target.value as 'hard' | 'dex')}>
             <option value="hard">Más difíciles primero</option><option value="dex">Número de Pokédex</option>
           </select>
         </label>
       </div>
-      {!shown.length && <p className="empty">Nada coincide con «{query}».</p>}
+      {!shown.length && <p className="empty">{query.trim() ? `Nada coincide con «${query}».` : 'No tienes los seis de ninguno. Mira los sustitutos o busca el mejor con los tuyos en «Simular».'}</p>}
       <ul className="best-list">
         {shown.map(({ t, boss, s, p }) => {
           const m = t.measured!;
@@ -100,21 +105,23 @@ export function BestTeams({ game, dex, teams, onLoad }: {
                 <Art species={s} shiny />
                 <div><h2>{s.name}</h2><small>{boss.set === 'mega' ? 'Incursión Mega' : boss.place}</small><Types species={s} game={game} /></div>
               </div>
-              <TeamStrip team={bestTeamMembers(t)} dex={dex} />
+              <TeamStrip team={bestTeamMembers(t)} dex={dex} own={own} />
               <div className="best-rate">
                 <b>{rate(p)}</b>
                 <small>{rate(ci.low)} a {rate(ci.high)}</small>
               </div>
               <div className="best-source">
+                {own && <small className="best-owned">{owned(t) === 6 ? 'Los tienes todos' : `Tienes ${owned(t)} de 6`}</small>}
                 {t.search && <small>{num(m.rounds, 1)} rondas de media</small>}
                 {t.search && <small>{num(t.search.candidates)} equipos probados</small>}
               </div>
               <div className="best-actions">
                 <button type="button" className="btn" onClick={() => onLoad(t, 'load')} aria-label={`Cargar el equipo contra ${s.name}`}>Cargar</button>
+                {owned(t) === 6 && <button type="button" className="btn-quiet" onClick={() => onLoad(t, 'mine')} aria-label={`Cargar con los tuyos contra ${s.name}`}>Con los tuyos</button>}
                 <button type="button" className="btn-quiet" onClick={() => onLoad(t, 'poster')} aria-label={`Crear tarjeta contra ${s.name}`}>Tarjeta</button>
                 <button type="button" className="btn-quiet" onClick={() => onLoad(t, 'natures')} aria-label={`Buscar naturalezas contra ${s.name}`}>Naturalezas</button>
               </div>
-              {t.subs && <Subs t={t} dex={dex} boss={s.name} onLoad={onLoad} />}
+              {t.subs && <Subs t={t} dex={dex} boss={s.name} own={own} onLoad={onLoad} />}
             </li>
           );
         })}

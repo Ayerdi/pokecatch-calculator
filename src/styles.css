@@ -246,9 +246,11 @@ thead th { color: var(--soft); font-size: 0.8125rem; vertical-align: bottom; }
 .is-up dd { color: var(--good); }
 .is-down dd { color: var(--accent); }
 .editor .hint { margin: 0.75rem 0 0; }
-.editor-fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-top: 1rem; }
+.editor-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1rem; }
 .editor-fields label { display: grid; gap: 0.25rem; font-size: 0.875rem; color: var(--soft); }
-.editor-fields select { color: var(--ink); font-size: 1rem; }
+.editor-fields select, .editor-fields input { color: var(--ink); font-size: 1rem; }
+.editor-fields select, .editor-fields input { min-width: 0; width: 100%; }
+.editor-fields input { min-height: 2.5rem; border: 1px solid var(--rule-strong); border-radius: 8px; background: var(--sheet); padding: 0.4rem 0.9rem; }
 .moves { margin-top: 0.6rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.5rem; }
 .moves label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.4rem; border-bottom: 1px solid var(--rule); cursor: pointer; }
 .moves small { margin-left: auto; white-space: nowrap; }
@@ -313,6 +315,33 @@ code { font-size: 0.92em; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes fade { from { opacity: 0; } }
 
+/* Mis Pokémon */
+.strip .is-missing .art { filter: grayscale(1); opacity: 0.45; }
+.strip .is-missing small { display: block; font-size: 0.6875rem; color: var(--accent); }
+.best-source .best-owned { color: var(--ink); font-weight: 550; }
+.mon-row-name strong { color: var(--accent); font-weight: 600; }
+.pc .btn-quiet { white-space: nowrap; }
+.pc-regions { width: 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.5rem 1.25rem; }
+.pc-regions li > * { display: block; }
+.pc-regions b { font: 500 1.75rem/1.2 var(--serif); }
+.pc-top { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.25rem 1.5rem; }
+.pc-top li { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); align-items: center; gap: 0.75rem; padding: 0.35rem 0; border-bottom: 1px solid var(--rule); }
+.pc-top .art { width: 2.75rem; height: 2.75rem; }
+.pc-top small { display: block; }
+.steps { display: grid; gap: 0.75rem; max-width: 46rem; padding-left: 1.4rem; list-style: decimal; }
+.steps li::marker { color: var(--accent); font-weight: 600; }
+.steps-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 0.5rem; }
+.steps code { overflow-wrap: anywhere; }
+.steps .hint { display: block; margin-top: 0.4rem; }
+.pc-phone summary { cursor: pointer; padding: 0.4rem 0; font-weight: 550; }
+.pc-form { width: 100%; max-width: 46rem; display: grid; gap: 0.75rem; justify-items: start; }
+.pc-form textarea { width: 100%; padding: 0.6rem 0.8rem; font: 0.875rem/1.4 ui-monospace, monospace; color: inherit; background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: 8px; resize: vertical; }
+.mine-list { width: 100%; }
+.mine-list li { border-bottom: 1px solid var(--rule); }
+.mine-list > li { display: grid; grid-template-columns: 7rem minmax(0, 1fr) auto; align-items: center; gap: 1.25rem; padding: 0.75rem 0; }
+.mine-list .strip li { border: 0; }
+.mine-rate b { display: block; font: 500 1.5rem/1.1 var(--serif); }
+
 @media (max-width: 1080px) {
   .bench { grid-template-columns: minmax(0, 1fr) 18.5rem; gap: 2rem; }
   .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -329,7 +358,7 @@ code { font-size: 0.92em; }
   .top, main, .foot { width: calc(100% - 2rem); }
   .top { flex-wrap: wrap; gap: 0.25rem 1rem; }
   .brand { margin-right: auto; }
-  .top nav { order: 3; width: 100%; gap: 1.25rem; }
+  .top nav { order: 3; width: 100%; gap: 0.5rem; justify-content: space-between; font-size: 0.8125rem; white-space: nowrap; }
   .plate { grid-template-columns: 1fr; }
   .plate-art { grid-row: 1; padding: 1rem 0 0; }
   .plate-art::before { width: 14rem; }
@@ -369,6 +398,11 @@ code { font-size: 0.92em; }
   .subs-options button > span:last-child { flex: 1; display: flex; align-items: baseline; gap: 0.6rem; }
   .subs-options button small { margin-left: auto; }
   .best-list .strip li { font-size: 0.6875rem; overflow-wrap: anywhere; }
+}
+@media (max-width: 800px) {
+  .pc-regions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mine-list > li { grid-template-columns: 1fr auto; }
+  .mine-list .strip { grid-column: 1 / -1; grid-row: 2; }
 }
 @media (max-width: 480px) {
   .editor-fields { grid-template-columns: 1fr; }
