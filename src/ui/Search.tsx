@@ -55,8 +55,10 @@ function Status({ search }: { search: Search }) {
 }
 const names = (list: string[]) => new Intl.ListFormat('es', { type: 'conjunction' }).format(list);
 
-export function Swaps({ team, conditions, stateKey, dex, sim, pool, blocked, onApply }: {
-  team: Slot[]; conditions: Conditions; stateKey: string; dex: Dex; sim: Simulator; pool: SimPool; blocked: boolean; onApply: (team: Member[]) => void;
+export function Swaps({ team, conditions, stateKey, dex, sim, pool, blocked, request, onRequestDone, onApply }: {
+  team: Slot[]; conditions: Conditions; stateKey: string; dex: Dex; sim: Simulator; pool: SimPool; blocked: boolean;
+  /** Mayor que 0 cuando se pide desde el resultado: busca en los seis huecos sin más clics. */
+  request: number; onRequestDone: () => void; onApply: (team: Member[]) => void;
 }) {
   const [slot, setSlot] = useState(-1);
   const [mega, setMega] = useState(true);
@@ -65,20 +67,31 @@ export function Swaps({ team, conditions, stateKey, dex, sim, pool, blocked, onA
   const [found, setFound] = useState<{ key: string; base: RunStats; rows: SwapResult[]; tried: number; team: Member[]; natures: boolean } | null>(null);
   const search = useSearch(pool, conditions);
 
-  async function go() {
+  const section = useRef<HTMLElement>(null);
+
+  async function go(target: number) {
     const members = team as Member[];
     const shiny = members.filter(m => m.shiny).map(m => m.bonus);
     const swaps = legalSwaps(members, conditions.bossId, dex, {
-      slots: slot < 0 ? [0, 1, 2, 3, 4, 5] : [slot], allowMega: mega, allowLegend: legend, bonus: shiny.length ? Math.min(...shiny) : 0.1,
+      slots: target < 0 ? [0, 1, 2, 3, 4, 5] : [target], allowMega: mega, allowLegend: legend, bonus: shiny.length ? Math.min(...shiny) : 0.1,
     });
     setFound(null);
     const result = await search.start((run, onProgress) => searchSwaps({ team: members, swaps, conditions, sim, natures, run, onProgress }));
     if (result) setFound({ key: stateKey, ...result, tried: swaps.length, team: members, natures });
   }
   const current = found?.key === stateKey ? found : null;
+  useEffect(() => {
+    if (!request || blocked) return;
+    onRequestDone();
+    setSlot(-1);
+    section.current?.scrollIntoView({ block: 'start' });
+    void go(-1);
+  }, [request, blocked]);
+  const top = current?.rows[0];
+  const topDiff = current && top && pairedDiff(current.base.winBits, top.run.winBits);
   const neutral = current?.team.filter(m => !m.nature).map(m => dex.get(m.id)!.name) ?? [];
   return (
-    <section className="panel" aria-labelledby="swaps-title">
+    <section className="panel" aria-labelledby="swaps-title" ref={section}>
       <div className="section-head"><h2 id="swaps-title">Qué cambio te ayuda más</h2></div>
       <p>Prueba a sustituir un solo Pokémon por cualquier otro legal, shiny y de rango 5, y se queda con los que más ganan. También busca la naturaleza del que entra.</p>
       <div className="swap-tools">
@@ -93,12 +106,23 @@ export function Swaps({ team, conditions, stateKey, dex, sim, pool, blocked, onA
         <label className="check"><input type="checkbox" checked={natures} onChange={e => setNatures(e.target.checked)} />Con naturalezas</label>
         {search.progress
           ? <button type="button" className="btn" onClick={search.cancel}>Cancelar</button>
-          : <button type="button" className="btn btn-main" disabled={blocked} onClick={go}>Buscar</button>}
+          : <button type="button" className="btn btn-main" disabled={blocked} onClick={() => void go(slot)}>Buscar</button>}
       </div>
       <Status search={search} />
       {found && !current && !search.progress && <p className="hint">El equipo o el combate han cambiado desde la última búsqueda.</p>}
       {current && (
         <>
+          <div className="advice" role="status">
+            {top && topDiff && topDiff.low > 0 ? (
+              <>
+                <p className="advice-title">Quita a {dex.get(current.team[top.swap.slot].id)!.name} y mete a {top.swap.species.name}</p>
+                <p>
+                  Pasas del {rate(current.base.wins / current.base.trials)} al <b>{rate(top.run.wins / top.run.trials)}</b> de victorias
+                  {top.nature && <>, con naturaleza que {natureSpoken(top.nature)}</>}.
+                </p>
+              </>
+            ) : <p className="advice-title">Ningún cambio de los probados mejora tu equipo con claridad</p>}
+          </div>
           <ol className="swap-list">
             {current.rows.map(({ swap, run, nature, gain }) => {
               const out = dex.get(current.team[swap.slot].id)!;

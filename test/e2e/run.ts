@@ -231,6 +231,25 @@ async function natures() {
   await page.context().close();
 }
 
+async function advice() {
+  const page = await open('#/?jefe=73831&equipo=382.n,80,226,272,593,365', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await page.waitForSelector('.slot-main');
+  const run = page.getByRole('button', { name: 'Simular 2.000' });
+  if (await run.isVisible()) await run.click();
+  await settled(page);
+  const began = Date.now();
+  await page.getByRole('button', { name: 'Recomiéndame un cambio' }).click();
+  await page.waitForSelector('.advice', { timeout: 240_000 });
+  const text = (await page.locator('.advice').innerText()).replace(/\s+/g, ' ');
+  assert.match(text, /^Quita a .+ y mete a .+ Pasas del .+ al .+ de victorias/);
+  const first = page.locator('.swap-list li').first();
+  assert.equal(await page.locator('.advice b').innerText(), await first.locator('.swap-rate b').innerText());
+  await noOverflow(page, 'recomendación');
+  await page.locator('.panel', { has: page.locator('.advice') }).screenshot({ path: path.join(OUT, 'recomendacion.png') });
+  step(`recomendación en ${Math.round((Date.now() - began) / 1000)} s: ${text}`);
+  await page.context().close();
+}
+
 async function mobile() {
   const page = await open('', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'light' });
   await settled(page);
@@ -253,7 +272,7 @@ async function mobile() {
 let failed = false;
 try {
   // ONLY=natures,mobile corre solo esos recorridos.
-  const all = { desktop, editing, library, natures, mobile };
+  const all = { desktop, editing, library, natures, advice, mobile };
   const only = process.env.ONLY?.split(',');
   await Promise.all(Object.entries(all).filter(([name]) => !only || only.includes(name)).map(([, run]) => run()));
   assert.deepEqual(problems, [], 'consola con avisos o errores');

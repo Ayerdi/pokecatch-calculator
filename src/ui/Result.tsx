@@ -7,9 +7,9 @@ import { Marks, Progress, tally } from './bits.tsx';
 export interface Outcome { team: Member[]; conditions: Conditions; run: RunStats; key: string }
 export const TRIALS = [200, 2000, 10000];
 
-export function ResultPanel({ outcome, live, stale, busy, progress, blocked, error, onRun, onCancel, onPoster, onLink, copied }: {
+export function ResultPanel({ outcome, live, stale, busy, progress, blocked, error, onRun, onCancel, onPoster, onLink, onAdvice, copied }: {
   outcome: Outcome | null; live: RunStats | null; stale: boolean; busy: boolean; progress: number; blocked: boolean; error: string | null;
-  onRun: (n: number) => void; onCancel: () => void; onPoster: () => void; onLink: () => void; copied: boolean;
+  onRun: (n: number) => void; onCancel: () => void; onPoster: () => void; onLink: () => void; onAdvice: () => void; copied: boolean;
 }) {
   const run = live ?? outcome?.run ?? null;
   const ci = run?.trials ? wilson(run.wins, run.trials) : null;
@@ -53,6 +53,7 @@ export function ResultPanel({ outcome, live, stale, busy, progress, blocked, err
           ))}
         </div>
       )}
+      <button type="button" className="btn advice-button" disabled={blocked || busy} onClick={onAdvice}>Recomiéndame un cambio</button>
       <div className="share-buttons">
         <button type="button" className="btn" disabled={!outcome || stale || busy} onClick={onPoster}>Crear tarjeta</button>
         <button type="button" className="btn" onClick={onLink}>{copied ? 'Enlace copiado' : 'Copiar enlace'}</button>

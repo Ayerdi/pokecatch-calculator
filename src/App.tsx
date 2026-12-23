@@ -73,6 +73,7 @@ function App({ game, meta, best, dex }: Data) {
   const [saved, setSaved] = useState<SavedTeam[]>(() => store.get('pcc.teams', []));
   const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? 'light');
   const [natureRequest, setNatureRequest] = useState(0);
+  const [swapRequest, setSwapRequest] = useState(0);
   const abort = useRef<AbortController | null>(null);
 
   const { conditions, team } = state;
@@ -249,10 +250,14 @@ function App({ game, meta, best, dex }: Data) {
             <ResultPanel
               outcome={outcome} live={live} stale={stale} busy={busy} progress={progress} blocked={issues.length > 0} error={error} copied={copied}
               onRun={n => void simulate(state, n)} onCancel={() => abort.current?.abort()} onPoster={() => setDialog('poster')} onLink={copyLink}
+              onAdvice={() => setSwapRequest(n => n + 1)}
             />
             <div className="details">
               {outcome && !stale && <Breakdown outcome={outcome} dex={dex} bossHp={sheet.hp} />}
-              <Swaps team={team} conditions={conditions} stateKey={key} dex={dex} sim={sim} pool={pool} blocked={issues.length > 0 || busy} onApply={applyTeam} />
+              <Swaps
+                team={team} conditions={conditions} stateKey={key} dex={dex} sim={sim} pool={pool} blocked={issues.length > 0 || busy}
+                request={swapRequest} onRequestDone={() => setSwapRequest(0)} onApply={applyTeam}
+              />
               <NatureSearch
                 team={team} conditions={conditions} stateKey={key} dex={dex} pool={pool} blocked={issues.length > 0 || busy}
                 request={natureRequest} onRequestDone={() => setNatureRequest(0)} onApply={applyTeam}
