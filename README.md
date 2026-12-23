@@ -14,7 +14,7 @@ Monta un equipo de seis, elige jefe y mira cuántas veces gana. Simula el combat
 - **Qué cambio te ayuda más:** prueba todas las sustituciones legales de un Pokémon y te da las ocho mejores, con la naturaleza que mejor le va al que entra. «Recomiéndame un cambio», junto al resultado, mira los seis huecos y te dice a quién quitar, a quién meter y cuánto subes.
 - **Qué naturaleza le va a cada uno:** ajusta las del equipo entero y puede respetar las que ya hayas puesto.
 - **Comparar:** fija un equipo como referencia y mide la diferencia con las mismas tiradas.
-- **Mejores equipos:** el mejor que ha encontrado la calculadora contra cada jefe, con las naturalezas incluidas.
+- **Mejores equipos:** el mejor que ha encontrado la calculadora contra cada jefe, con las naturalezas incluidas. «¿Te falta alguno?» dice con quién sustituir a cada uno y cuánto pierdes.
 - **Compartir:** tarjeta PNG de 1800 × 2250, clara u oscura, y un enlace que lleva dentro el equipo y las condiciones.
 
 ## Cómo calcula
@@ -69,6 +69,8 @@ Lo que no hace:
 5. Mide los finalistas en 100.000 combates que no se han usado para elegir.
 6. `npm run data:check-best` pulsa los botones de la calculadora en los 60 equipos. Si alguno propone algo mejor, ese equipo vuelve a la búsqueda desde ahí.
 
+Con el equipo elegido, `npm run data:subs` busca sustitutos para cada miembro: todos los cambios legales de ese hueco en tres cribas (150, 400 y 800 combates, la última con las 20 naturalezas en 16 especies) 3.000 más para las diez mejores naturalezas de los 6 finalistas, 20.000 para las cuatro mejores de los 5 primeros y 50.000 combates nuevos con la elegida. Es «casi igual» si el equipo pierde menos de 0,5 puntos, tanto en esos 50.000 como en los 10.000 que enseña la web. Se publican hasta tres por hueco, una sola forma por especie; si no hay ninguno, el que menos pierde. Cada uno está medido cambiando solo ese Pokémon.
+
 Manda el porcentaje de victorias. A igualdad, gana el que acaba antes. No es una demostración: hay demasiadas combinaciones de seis para probarlas todas. Donde el equipo ya gana casi el 100 %, no queda margen para otro mejor.
 
 ### Límites
@@ -113,6 +115,7 @@ npm run data:import -- /ruta/a/pokecacth --version=v0.6.311 --build=3d4b31f6fd
 npm run data:search -- --workers=6   # busca los equipos; se puede cortar y reanudar
 npm run data:publish-best
 npm run data:measure -- 10000 4      # combates por equipo e hilos
+npm run data:subs -- --workers=6     # sustitutos de cada Pokémon; se puede cortar y reanudar
 npm run data:check-best -- --workers=6 # comprueba que ningún botón los mejora
 npm test
 ```

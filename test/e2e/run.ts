@@ -287,6 +287,40 @@ async function version() {
   step('aviso de versión nueva del juego');
 }
 
+/** «¿Te falta alguno?»: cargar un sustituto da la cifra del listado y se puede volver al recomendado. */
+async function subs() {
+  for (const [name, size] of [['escritorio', { width: 1360, height: 900 }], ['movil', { width: 390, height: 844 }]] as const) {
+    const page = await open('#/equipos', { viewport: size, colorScheme: 'light' });
+    const row = page.locator('.best-list > li', { has: page.getByRole('heading', { name: 'Mega Latias', exact: true }) });
+    const listed = await row.locator('.best-rate b').innerText();
+    assert.equal(await page.locator('.subs summary').count(), 60);
+    assert.equal(await page.locator('.subs li').count(), 0);
+    await row.locator('summary').click();
+    assert.equal(await row.locator('.subs li').count(), 6);
+    const hard = row.locator('.subs li', { hasText: 'Difícil de sustituir' }).filter({ has: page.getByText('Escavalier', { exact: true }) });
+    assert.match(await hard.innerText(), /bajas al [\d,]+ %/);
+    await noOverflow(page, `sustitutos ${name}`);
+    await row.scrollIntoViewIfNeeded();
+    await images(page);
+    await row.screenshot({ path: path.join(OUT, `sustitutos-${name}.png`) });
+    const button = hard.getByRole('button');
+    const other = await button.locator('b').innerText();
+    const promised = await button.locator('small').innerText();
+    await button.click();
+    await settled(page);
+    assert.equal(await page.locator('.big-rate').innerText(), promised);
+    assert.match(await page.locator('.variant').innerText(), new RegExp(`Variante del recomendado: ${other} por Escavalier`));
+    await noOverflow(page, `variante ${name}`);
+    await shot(page, `variante-${name}`, false);
+    await page.getByRole('button', { name: 'Volver al recomendado' }).click();
+    await page.waitForSelector('.variant', { state: 'detached' });
+    await settled(page);
+    assert.equal(await page.locator('.big-rate').innerText(), listed);
+    step(`sustitutos en ${name}: ${other} por Escavalier, ${promised}, y vuelta al recomendado, ${listed}`);
+    await page.context().close();
+  }
+}
+
 /** Sin WebAssembly se juega con el motor en JS: tarda más y da la misma cifra. */
 async function fallback() {
   const size = { viewport: { width: 1360, height: 900 } };
@@ -330,7 +364,7 @@ async function mobile() {
 let failed = false;
 try {
   // ONLY=natures,mobile corre solo esos recorridos.
-  const all = { desktop, editing, library, natures, advice, published, fallback, version, mobile };
+  const all = { desktop, editing, library, natures, advice, published, fallback, version, subs, mobile };
   const only = process.env.ONLY?.split(',');
   await Promise.all(Object.entries(all).filter(([name]) => !only || only.includes(name)).map(([, run]) => run()));
   assert.deepEqual(problems, [], 'consola con avisos o errores');

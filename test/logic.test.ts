@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { slotBlock, teamIssues } from '../src/core/legality.ts';
-import { decodeState, encodeState, newMember, type AppState } from '../src/core/share.ts';
+import { bestTeamMembers, decodeState, encodeState, newMember, type AppState } from '../src/core/share.ts';
 import { pairedDiff, rate, wilson } from '../src/core/stats.ts';
+import { CLOSE, variantOf, withSub } from '../src/core/subs.ts';
 import { legalSwaps } from '../src/core/swaps.ts';
 import type { BestTeam, Game } from '../src/core/types.ts';
 
@@ -68,6 +69,19 @@ test('los equipos publicados son legales y están medidos con este motor', () =>
     assert.deepEqual(teamIssues(team(...t.team), t.bossId, dex), [], String(t.bossId));
     assert.ok(t.measured && t.measured.trials >= 10000, `sin medir: ${t.bossId}`);
     assert.ok(t.search && t.search.trials >= 20000, `sin buscar: ${t.bossId}`);
+    // Sustitutos: legales, medidos con las tiradas de la web y a menos de medio punto si se dice «casi igual».
+    assert.equal(t.subs?.slots.length, 6, `sin sustitutos: ${t.bossId}`);
+    assert.equal(t.subs!.trials, t.measured.trials);
+    t.subs!.slots.forEach(({ close, options }, slot) => {
+      assert.ok(options.length >= 1 && options.length <= (close ? 3 : 1));
+      for (const sub of options) {
+        const members = withSub(t, slot, sub);
+        assert.deepEqual(teamIssues(members, t.bossId, dex), [], `${t.bossId}: ${sub.id}`);
+        if (close) assert.ok((t.measured!.wins - sub.wins) / t.measured!.trials < CLOSE, `${t.bossId}: ${sub.id}`);
+        assert.deepEqual(variantOf(t, members), { slot, sub });
+      }
+    });
+    assert.equal(variantOf(t, bestTeamMembers(t)), null);
     // La cifra de la web y la de validación usan tiradas distintas: tienen que coincidir salvo el azar.
     assert.ok(Math.abs(t.measured.wins / t.measured.trials - t.search.wins / t.search.trials) < 0.02, `no cuadra: ${t.bossId}`);
   }

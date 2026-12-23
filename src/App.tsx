@@ -4,7 +4,8 @@ import { isAbort, SimPool } from './core/pool.ts';
 import { bestTeamMembers, decodeState, encodeState, newMember, PHASES, type AppState } from './core/share.ts';
 import { createSimulator } from './core/simulator.ts';
 import { num } from './core/stats.ts';
-import type { BestTeam, Conditions, Game, Member, Meta, Phase, RunStats, Slot } from './core/types.ts';
+import { variantOf, withSub } from './core/subs.ts';
+import type { BestTeam, Conditions, Game, Member, Meta, Phase, RunStats, Slot, Sub } from './core/types.ts';
 import { Art, Types } from './ui/art.tsx';
 import { BestTeams } from './ui/BestTeams.tsx';
 import { Compare, Library, type SavedTeam } from './ui/Extras.tsx';
@@ -22,8 +23,8 @@ const DEFAULT_BOSS = 73831;
 const liveBuild = () => fetch('https://pokecatch-online.app/boot.js')
   .then(async res => (res.ok ? /window\.BUILD="([0-9a-f]+)"/.exec(await res.text())?.[1] ?? null : null)).catch(() => null);
 /** Un equipo publicado, en las condiciones en las que se buscó. */
-const bestState = (t: BestTeam): AppState => ({
-  conditions: { bossId: t.bossId, stage: 6, phase: 'day', weather: 'zone' }, team: bestTeamMembers(t),
+const bestState = (t: BestTeam, change?: { slot: number; sub: Sub }): AppState => ({
+  conditions: { bossId: t.bossId, stage: 6, phase: 'day', weather: 'zone' }, team: change ? withSub(t, change.slot, change.sub) : bestTeamMembers(t),
 });
 const EXAMPLES = [
   { name: 'Sin Mega y con Kyogre sin shiny', query: 'jefe=73831&equipo=382.n,80,226,272,593,365' },
@@ -161,8 +162,8 @@ function App({ game, meta, best, dex }: Data) {
       setTimeout(() => setCopied(false), 2000);
     } catch { prompt('Copia el enlace:', link); }
   };
-  const loadBest = async (t: BestTeam, then: 'load' | 'poster' | 'natures') => {
-    const next = bestState(t);
+  const loadBest = async (t: BestTeam, then: 'load' | 'poster' | 'natures', change?: { slot: number; sub: Sub }) => {
+    const next = bestState(t, change);
     booted.current = true;
     setState(next);
     location.hash = `#/?${encodeState(next, game)}`;
@@ -192,6 +193,8 @@ function App({ game, meta, best, dex }: Data) {
     site: `${location.host}${location.pathname}`.replace(/\/(index\.html)?$/, ''),
   }), [outcome, game, meta, dex, sim]);
 
+  const recommended = best.find(t => t.bossId === boss.id);
+  const variant = variantOf(recommended, team);
   const mods = modifiers(game, sheet.weather, conditions.phase);
   const colors = bossSpecies.types.map(t => game.types[t].color);
   return (
@@ -212,6 +215,12 @@ function App({ game, meta, best, dex }: Data) {
       {route === 'metodo' && <Method meta={meta} />}
       {route === 'simular' && (
         <main id="main" tabIndex={-1}>
+          {variant && recommended && (
+            <div className="variant" role="status">
+              <p><b>Variante del recomendado: {dex.get(variant.sub.id)!.name} por {dex.get(recommended.team[variant.slot])!.name}.</b> Los demás son los mismos. Si cambias otro, vuelve a simular.</p>
+              <button type="button" className="btn" onClick={() => void loadBest(recommended, 'load')}>Volver al recomendado</button>
+            </div>
+          )}
           <section className="plate" style={{ '--t1': colors[0], '--t2': colors[1] ?? colors[0] } as React.CSSProperties} aria-label="Jefe">
             <div className="plate-text">
               <p className="plate-where"><b>{boss.set === 'mega' ? 'Incursión Mega' : `Élite ${STAGE[conditions.stage]}${conditions.stage === 6 ? ' ✦' : ''}`}</b> {boss.place}{boss.set === 'elite' && `, ${REGION[boss.region]}`}</p>

@@ -16,6 +16,7 @@
     "data:import": "node scripts/import-lab.ts",
     "data:search": "node scripts/search-best.ts",
     "data:publish-best": "node scripts/publish-best.ts",
+    "data:subs": "node scripts/find-subs.ts",
     "data:check-best": "node scripts/check-best.ts",
     "data:measure": "node scripts/measure-teams.ts"
   },

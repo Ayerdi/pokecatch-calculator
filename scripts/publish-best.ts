@@ -27,7 +27,7 @@ best.teams = best.teams.map(old => {
   if (issues.length) throw new Error(`${old.bossId}: ${issues.join(' ')}`);
   count++;
   const same = JSON.stringify([old.team, old.natures]) === JSON.stringify([team.team, team.natures]);
-  return { ...team, measured: same ? old.measured : null };
+  return { ...team, measured: same ? old.measured : null, subs: same ? old.subs : null };
 });
 fs.writeFileSync(file, JSON.stringify(best));
 console.log(`${count} de ${best.teams.length} jefes con búsqueda. Ahora: npm run data:measure`);

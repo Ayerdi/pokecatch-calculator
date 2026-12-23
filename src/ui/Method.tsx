@@ -28,6 +28,7 @@ export function Method({ meta }: { meta: Meta }) {
       <h2>Mejores equipos</h2>
       <p>Para cada jefe, la búsqueda parte del mejor equipo conocido y prueba todos los cambios de un Pokémon, las 20 naturalezas de cada miembro, el orden y miles de cambios de dos en dos. Al que entra le prueba también las 20 naturalezas. Se queda con el mejor y repite hasta que nada mejora con claridad. Luego vuelve a empezar desde equipos muy distintos, por si había otro camino.</p>
       <p>Antes de publicarlos, se pulsan los botones de «Recomiéndame un cambio» y «Buscar naturalezas» en los 60. Si alguno propone algo mejor, ese equipo vuelve a la búsqueda.</p>
+      <p>«¿Te falta alguno?» dice con quién sustituir a cada Pokémon. Se prueban todos los cambios legales de ese hueco, con las 20 naturalezas en los finalistas y siempre midiendo el equipo entero. Si alguno pierde menos de medio punto, sale como «casi igual». Si no hay ninguno, verás el que menos pierde. Solo valen de uno en uno: con dos cambios a la vez, simula el equipo.</p>
       <p>No es una demostración de que no exista otro mejor. Donde el equipo gana casi el 100 % da igual, porque no queda margen. En los jefes donde no llega, puede haber alguno que se haya escapado.</p>
       <h2>Qué se da por hecho</h2>
       <ul>

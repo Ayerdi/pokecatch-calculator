@@ -7,6 +7,7 @@ import { teamIssues } from '../src/core/legality.ts';
 import { ALL_NATURES } from '../src/core/natures.ts';
 import { bestTeamMembers, newMember } from '../src/core/share.ts';
 import { createSimulator } from '../src/core/simulator.ts';
+import { withSub } from '../src/core/subs.ts';
 import type { BestTeam, Conditions, Game, Member } from '../src/core/types.ts';
 
 const game: Game = JSON.parse(fs.readFileSync(new URL('../public/data/game.json', import.meta.url), 'utf8'));
@@ -44,4 +45,14 @@ test('mismos resultados que el motor en JS contra los 60 jefes', t => {
     assert.deepEqual(b, a, `${boss.id} ${JSON.stringify(c)} ${JSON.stringify(team)} desde ${from}`);
   }
   t.diagnostic(`${battles} combates idénticos, ${wins} ganados`);
+});
+
+test('las cifras publicadas de equipos y sustitutos salen iguales al simularlas', () => {
+  const c = (bossId: number): Conditions => ({ bossId, stage: 6, phase: 'day', weather: 'zone' });
+  best.filter((_, i) => i % 4 === 0).forEach((t, i) => {
+    const slot = i % 6;
+    const [sub] = t.subs!.slots[slot].options;
+    assert.equal(fast.run(bestTeamMembers(t), c(t.bossId), 0, t.measured!.trials, false).wins, t.measured!.wins, `${t.bossId}`);
+    assert.equal(fast.run(withSub(t, slot, sub), c(t.bossId), 0, t.subs!.trials, false).wins, sub.wins, `${t.bossId}: ${sub.id}`);
+  });
 });

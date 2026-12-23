@@ -110,7 +110,7 @@ const old = fs.existsSync(dataFile('best-teams.json')) ? JSON.parse(fs.readFileS
 const same = old?.engineSha256 === sha && fs.existsSync(dataFile('game.json')) && fs.readFileSync(dataFile('game.json'), 'utf8') === JSON.stringify(slim);
 const teams = best.bosses.map((entry: any) => {
   const kept = old?.teams.find((t: any) => t.bossId === entry.bossId && t.search);
-  if (kept) return same ? kept : { ...kept, measured: null };
+  if (kept) return same ? kept : { ...kept, measured: null, subs: null };
   const source = audited.bosses.find((b: any) => b.bossId === entry.bossId && b.confirmed) ?? entry;
   return { bossId: entry.bossId, team: source.teamIds, ...(source.natures ? { natures: source.natures } : {}), measured: null, search: null };
 });

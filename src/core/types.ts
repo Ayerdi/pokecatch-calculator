@@ -59,6 +59,10 @@ export interface RunStats {
   winBits: Uint8Array;
   members: MemberStats[];
 }
+/** Un sustituto, con las victorias del equipo entero al ponerlo. */
+export interface Sub { id: number; nature: Nature | null; wins: number }
+/** `close`: todos pierden menos de medio punto. Si no hay ninguno así, va solo el que menos pierde. */
+export interface SubSlot { close: boolean; options: Sub[] }
 export interface BestTeam {
   bossId: number; team: number[];
   measured: { wins: number; trials: number; damage: number; rounds: number } | null;
@@ -66,4 +70,6 @@ export interface BestTeam {
   search: { trials: number; wins: number; damage: number; rounds: number; candidates: number; battles: number; starts: number } | null;
   /** Sin ellas, el equipo es de naturaleza neutra. */
   natures?: (Nature | null)[] | null;
+  /** Sustitutos de cada miembro, cambiando solo ese, con las mismas tiradas que `measured`. */
+  subs?: { trials: number; slots: SubSlot[] } | null;
 }
