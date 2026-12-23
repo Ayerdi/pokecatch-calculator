@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Dex } from '../core/legality.ts';
-import { searchMyTeam, type MyTeam } from '../core/my-team.ts';
+import { searchMyTeam, searchUpgrades, UPGRADE_BUDGET, type MyTeam, type Upgrade } from '../core/my-team.ts';
 import { sameNature } from '../core/natures.ts';
 import type { Owned } from '../core/owned.ts';
 import { isAbort, type SimPool } from '../core/pool.ts';
@@ -65,6 +65,7 @@ export function MyTeamSearch({ request, onRequestDone, own, recommended, bossNam
   onApply: (team: Member[]) => void;
 }) {
   const [found, setFound] = useState<{ key: string; own: Owned; teams: MyTeam[]; tried: number } | null>(null);
+  const [plan, setPlan] = useState<{ key: string; own: Owned; steps: Upgrade[] } | null>(null);
   const search = useSearch(pool, conditions);
   const key = Object.values(conditions).join();
   // La búsqueda es de un jefe concreto: si cambia, lo que haya en marcha ya no sirve.
@@ -76,7 +77,7 @@ export function MyTeamSearch({ request, onRequestDone, own, recommended, bossNam
     // Al cambiar de página se sube arriba del todo: se baja a la búsqueda justo después.
     setTimeout(() => section.current?.scrollIntoView({ block: 'start' }), 50);
     // Quien viene de ahí quiere ver su equipo, no el que hubiera puesto: se pone el mejor y se simula.
-    void go().then(best => best && onApply(best));
+    void go(true);
   }, [request, blocked, own]);
   if (!own) {
     return (
@@ -87,15 +88,23 @@ export function MyTeamSearch({ request, onRequestDone, own, recommended, bossNam
       </section>
     );
   }
-  async function go() {
+  async function go(use = false) {
     setFound(null);
+    setPlan(null);
     const mine = own!;
     const seed = recommended?.team.map(id => mine.find(dex.get(id)!)).filter(m => m !== undefined) ?? [];
     const result = await search.start((run, onProgress) => searchMyTeam({ fighters: mine.fighters, seeds: [seed], bossId: conditions.bossId, dex, run, onProgress }));
-    if (result) setFound({ key, own: mine, ...result });
-    return result?.teams[0]?.team;
+    if (!result) return;
+    setFound({ key, own: mine, ...result });
+    const [best] = result.teams;
+    if (!best) return;
+    if (use) onApply(best.team);
+    if (best.run.wins / best.run.trials >= UPGRADE_BUDGET.enough) return;
+    const steps = await search.start((run, onProgress) => searchUpgrades({ team: best.team, fighters: mine.fighters, bossId: conditions.bossId, dex, run, onProgress }));
+    if (steps) setPlan({ key, own: mine, steps });
   }
   const current = found?.key === key && found.own === own ? found : null;
+  const upgrades = plan?.key === key && plan.own === own ? plan.steps : null;
   // La cifra publicada es de Élite VI, de día y con el clima de la zona.
   const usual = conditions.stage === 6 && conditions.weather === 'zone' && conditions.phase !== 'night';
   return (
@@ -113,19 +122,53 @@ export function MyTeamSearch({ request, onRequestDone, own, recommended, bossNam
             {current.teams.map(({ team, run }, i) => (
               <li key={i}>
                 <span className="mine-rate"><b>{rate(run.wins / run.trials)}</b><small>{i ? 'Otra opción' : 'El mejor'}</small></span>
-                <TeamStrip team={team} dex={dex} />
+                <TeamStrip team={team} dex={dex} detail />
                 <button type="button" className={i ? 'btn' : 'btn btn-main'} onClick={() => onApply(team)} aria-label={`Usar el equipo que gana el ${rate(run.wins / run.trials)}`}>Usar este</button>
               </li>
             ))}
           </ol>
           {current.teams[0].run.wins / current.teams[0].run.trials < 0.01 && (
-            <p>Con lo que tienes ahora, este jefe te gana casi siempre. Mira en Mejores equipos quién va bien contra él y súbele el rango.</p>
+            <p>Con lo que tienes ahora, este jefe te gana casi siempre.{upgrades?.length ? ' Abajo tienes a quién subir para cambiarlo.' : ''}</p>
           )}
           <p className="hint">
             {num(current.tried)} equipos probados, y {num(current.teams[0].run.trials)} combates con cada uno de estos.
             {usual && recommended?.measured && ` El recomendado, con los seis a tope, gana el ${rate(recommended.measured.wins / recommended.measured.trials)}.`}
             {' '}Van con la naturaleza que tienen: cuando elijas uno, mira más abajo cuál le iría mejor a cada uno. Puede haber otro equipo parecido que se haya escapado.
           </p>
+          {upgrades && (
+            <div className="upgrades" role="status">
+              <h3>A quién subir para ganar más</h3>
+              {!upgrades.length && <p>Subir a uno solo de los tuyos no cambia nada con claridad.</p>}
+              {upgrades.length > 0 && (
+                <>
+                  <p>En este orden. Cada cifra es la que tendrías con ese y los anteriores a nivel 100 y rango 5.</p>
+                  <ol className="mine-list">
+                    {upgrades.map(({ from, team, run }, i) => {
+                      const s = dex.get(from.id)!;
+                      const was = i ? upgrades[i - 1].team : current.teams[0].team;
+                      const outs = was.filter(m => !team.some(x => x.id === m.id)).map(m => dex.get(m.id)!.name);
+                      const others = team.filter(m => m.id !== from.id && !was.some(x => x.id === m.id)).map(m => dex.get(m.id)!.name);
+                      return (
+                        <li key={from.id}>
+                          <span className="mine-rate"><b>{rate(run.wins / run.trials)}</b><small>{pp((run.wins - (i ? upgrades[i - 1] : current.teams[0]).run.wins) / run.trials)}</small></span>
+                          <span className="swap-pair">
+                            <Art species={s} shiny={from.shiny} small />
+                            <span>
+                              <b>{i + 1}. {s.name}</b>
+                              <small>{[from.rank < 5 && `De rango ${from.rank} a 5`, (from.level ?? 100) < 100 && `de nivel ${from.level} a 100`].filter(Boolean).join(' y ').replace(/^d/, 'D')}. Naturaleza {natureSpoken(from.nature)}.</small>
+                              {outs.length > 0 && <small>Sale{outs.length > 1 && 'n'} {names(outs)}{others.length > 0 && ` y entra${others.length > 1 ? 'n' : ''} también ${names(others)}`}.</small>}
+                            </span>
+                          </span>
+                          <button type="button" className="btn" onClick={() => onApply(team)} aria-label={`Probar el equipo con ${s.name} subido`}>Probar</button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                  <p className="hint">Solo cuenta con Pokémon que ya tienes, y no mira cuántas gemas cuesta cada subida.</p>
+                </>
+              )}
+            </div>
+          )}
         </>
       )}
     </section>
@@ -218,6 +261,7 @@ export function Swaps({ own, team, conditions, stateKey, dex, sim, pool, blocked
                     <Art species={swap.species} shiny={swap.team[swap.slot].shiny} small />
                     <span>
                       <small>{out.name} por</small><b>{swap.species.name}</b>
+                      {current.mine && <small>Nv. {swap.team[swap.slot].level ?? 100} · {swap.team[swap.slot].rank ? `${swap.team[swap.slot].rank} ★` : 'sin rango'}</small>}
                       <span className={nature ? 'nature' : 'nature is-neutral'}>
                         {nature ? <><span aria-hidden="true">{natureLabel(nature)}</span><span className="sr-only">Naturaleza: {natureSpoken(nature)}</span>{gain && ` (${pp(gain.mean)} frente a neutra)`}</>
                           : gain ? 'Neutra: ninguna otra mejora con claridad' : current.mine ? 'Naturaleza neutra' : 'Neutra: no se han probado otras'}

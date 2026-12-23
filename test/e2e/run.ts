@@ -435,6 +435,15 @@ async function pc() {
   await calc.getByRole('button', { name: 'Buscar mi mejor equipo' }).click();
   await calc.waitForSelector('.mine-list > li', { timeout: 180_000 });
   await calc.locator('.panel', { has: calc.locator('#mine-title') }).screenshot({ path: path.join(OUT, 'mi-mejor-equipo.png') });
+  assert.match(await calc.locator('.mine-list .strip').first().innerText(), /5 ★[\s\S]*Neutra/);
+  await calc.waitForSelector('.upgrades .mine-list > li', { timeout: 90_000 });
+  await calc.locator('.panel', { has: calc.locator('#mine-title') }).screenshot({ path: path.join(OUT, 'a-quien-subir.png') });
+  const goal = calc.locator('.upgrades .mine-list > li').last();
+  const reach = await goal.locator('.mine-rate b').innerText();
+  await goal.getByRole('button').click();
+  await settled(calc);
+  assert.equal(await calc.locator('.big-rate').innerText(), reach);
+  step(`a quién subir: hasta el ${reach}, la misma cifra al probarlo`);
   const promised = await calc.locator('.mine-rate b').first().innerText();
   await calc.locator('.mine-list > li').first().getByRole('button').click();
   await settled(calc);

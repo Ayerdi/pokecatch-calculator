@@ -4,46 +4,27 @@ import type { Member, RunStats } from './types.ts';
 
 export interface MyTeam { team: Member[]; run: RunStats }
 export const MY_TEAM_BUDGET = {
-  starts: 3, steps: 12, doubles: 2500, fresh: 2000,
+  starts: 2, steps: 12, doubles: 2500, fresh: 2000,
   jump: [[8, 200], [40, 40], [200, 4]], single: [[24, 200], [120, 40], [800, 4]], pair: [[12, 250], [60, 40], [400, 4]],
   blocks: 20, block: 400, final: 10000,
 };
 type Rounds = number[][];
 
-/**
- * El mejor equipo de seis que sale de tus Pokémon, cada uno con el nivel, el rango y la naturaleza que tiene.
- * Parte de varios equipos distintos, prueba todos los cambios de un hueco y el orden, y cuando nada mejora prueba
- * cambios de dos en dos. Devuelve hasta tres, del que más gana al que menos. Vacío si no te llega para seis.
- */
-export async function searchMyTeam({ fighters, seeds, bossId, dex, run, onProgress = () => {}, budget = MY_TEAM_BUDGET }: {
-  /** De más a menos fuerte: con ese orden se completan los equipos de partida. */
-  fighters: Member[]; seeds: Member[][]; bossId: number; dex: Dex; run: Runner; onProgress?: OnProgress; budget?: typeof MY_TEAM_BUDGET;
-}): Promise<{ teams: MyTeam[]; tried: number }> {
+/** Lo que comparten las dos búsquedas: eliminatorias con las mismas tiradas para todos y comprobación en tiradas nuevas. */
+function arena(run: Runner, budget: { blocks: number; block: number }) {
   let cursor = 7_000_000;
   let tried = 0;
-  let random = 20261223 + bossId;
-  const rnd = () => { random = (Math.imul(random, 1664525) + 1013904223) >>> 0; return random / 2 ** 32; };
-  const pick = <T>(list: T[]) => list[Math.floor(rnd() * list.length)];
-  const keyOf = (t: Member[]) => t.map(m => m.id).join();
-  const setOf = (t: Member[]) => t.map(m => m.id).sort((a, b) => a - b).join();
-  const legal = (t: Member[]) => !teamIssues(t, bossId, dex).length;
-  const put = (t: Member[], i: number, m: Member) => t.map((x, k) => (k === i ? m : x));
-  /** Victorias primero. El daño ordena a los que aún pierden y las rondas a los que ya ganan siempre. */
-  const value = (r: RunStats) => (r.wins + 0.5 * r.damage) / r.trials - (r.rounds / r.trials) * 2e-4;
-  const goal = (r: RunStats) => (r.wins + 0.02 * r.damage) / r.trials - (r.rounds / r.trials) * 1e-5;
-
-  // Lo mejor que ha dado cada Pokémon al entrar en algún equipo.
-  const merit = new Map<Member, number>();
-  async function race(list: Member[][], rounds: Rounds, from: Member[] | null): Promise<Member[][]> {
+  const keyOf = (t: Member[]) => t.map(m => `${m.id}/${m.rank}/${m.level ?? 100}`).join();
+  async function race(list: Member[][], rounds: Rounds, onRound: (alive: { team: Member[]; mean: number }[]) => void = () => {}): Promise<Member[][]> {
     const seen = new Set<string>();
-    let alive = list.filter(t => { const k = keyOf(t); return !seen.has(k) && !!seen.add(k); }).map(team => ({ team, sum: 0, n: 0 }));
+    let alive = list.filter(t => { const k = keyOf(t); return !seen.has(k) && !!seen.add(k); }).map(team => ({ team, sum: 0, n: 0, mean: 0 }));
     tried += alive.length;
     for (const [n, keep] of rounds) {
       const runs = await run(alive.map(x => x.team), n, cursor, () => {});
       cursor += n;
-      alive.forEach((x, i) => { x.sum += value(runs[i]) * n; x.n += n; });
-      alive.sort((a, b) => b.sum / b.n - a.sum / a.n);
-      if (from) for (const x of alive) for (const m of x.team) if (!from.includes(m)) merit.set(m, Math.max(merit.get(m) ?? -9, x.sum / x.n));
+      alive.forEach((x, i) => { x.sum += value(runs[i]) * n; x.n += n; x.mean = x.sum / x.n; });
+      alive.sort((a, b) => b.mean - a.mean);
+      onRound(alive);
       alive = alive.slice(0, keep);
     }
     return alive.map(x => x.team);
@@ -62,6 +43,34 @@ export async function searchMyTeam({ fighters, seeds, bossId, dex, run, onProgre
     }
     return null;
   }
+  return { race, firstBetter, tried: () => tried };
+}
+/** Victorias primero. El daño ordena a los que aún pierden y las rondas a los que ya ganan siempre. */
+const value = (r: RunStats) => (r.wins + 0.5 * r.damage) / r.trials - (r.rounds / r.trials) * 2e-4;
+const goal = (r: RunStats) => (r.wins + 0.02 * r.damage) / r.trials - (r.rounds / r.trials) * 1e-5;
+const put = (t: Member[], i: number, m: Member) => t.map((x, k) => (k === i ? m : x));
+
+/**
+ * El mejor equipo de seis que sale de tus Pokémon, cada uno con el nivel, el rango y la naturaleza que tiene.
+ * Parte de varios equipos distintos, prueba todos los cambios de un hueco y el orden, y cuando nada mejora prueba
+ * cambios de dos en dos. Devuelve hasta dos, del que más gana al que menos. Vacío si no te llega para seis.
+ */
+export async function searchMyTeam({ fighters, seeds, bossId, dex, run, onProgress = () => {}, budget = MY_TEAM_BUDGET }: {
+  /** De más a menos fuerte: con ese orden se completan los equipos de partida. */
+  fighters: Member[]; seeds: Member[][]; bossId: number; dex: Dex; run: Runner; onProgress?: OnProgress; budget?: typeof MY_TEAM_BUDGET;
+}): Promise<{ teams: MyTeam[]; tried: number }> {
+  const { race, firstBetter, tried } = arena(run, budget);
+  let random = 20261223 + bossId;
+  const rnd = () => { random = (Math.imul(random, 1664525) + 1013904223) >>> 0; return random / 2 ** 32; };
+  const pick = <T>(list: T[]) => list[Math.floor(rnd() * list.length)];
+  const setOf = (t: Member[]) => t.map(m => m.id).sort((a, b) => a - b).join();
+  const legal = (t: Member[]) => !teamIssues(t, bossId, dex).length;
+
+  // Lo mejor que ha dado cada Pokémon al entrar en algún equipo.
+  const merit = new Map<Member, number>();
+  const learn = (from: Member[]) => (alive: { team: Member[]; mean: number }[]) => {
+    for (const x of alive) for (const m of x.team) if (!from.includes(m)) merit.set(m, Math.max(merit.get(m) ?? -9, x.mean));
+  };
   function singles(t: Member[]): Member[][] {
     const out: Member[][] = [];
     for (let i = 0; i < 6; i++) {
@@ -91,9 +100,9 @@ export async function searchMyTeam({ fighters, seeds, bossId, dex, run, onProgre
     let quick = true;
     for (let step = 0; step < budget.steps; step++) {
       say(step);
-      let next = await firstBetter(t, await race(singles(t), quick ? budget.jump : budget.single, t));
-      if (!next && quick) { quick = false; next = await firstBetter(t, await race(singles(t), budget.single, t)); }
-      if (!next) { const pairs = doubles(t); if (pairs.length) next = await firstBetter(t, await race(pairs, budget.pair, null)); }
+      let next = await firstBetter(t, await race(singles(t), quick ? budget.jump : budget.single, learn(t)));
+      if (!next && quick) { quick = false; next = await firstBetter(t, await race(singles(t), budget.single, learn(t))); }
+      if (!next) { const pairs = doubles(t); if (pairs.length) next = await firstBetter(t, await race(pairs, budget.pair)); }
       if (!next) break;
       t = next;
     }
@@ -117,7 +126,7 @@ export async function searchMyTeam({ fighters, seeds, bossId, dex, run, onProgre
     const from = mix().filter(m => !ban.has(m));
     const options = k === 0 ? first : from.length < 6 ? [] : some(budget.fresh, () => Array.from({ length: 6 }, () => pick(from)));
     if (!options.length) break;
-    const t = await climb((await race(options, [[8, 200], [40, 30], [300, 1]], null))[0], say);
+    const t = await climb((await race(options, [[8, 200], [40, 30], [300, 1]]))[0], say);
     for (const m of t) if (isMega(m) || isBig(m)) ban.add(m);
     locals.push(t);
   }
@@ -125,5 +134,51 @@ export async function searchMyTeam({ fighters, seeds, bossId, dex, run, onProgre
   const seen = new Set<string>();
   const finalists = locals.filter(t => !seen.has(setOf(t)) && !!seen.add(setOf(t)));
   const runs = await run(finalists, budget.final, 0, () => {});
-  return { teams: finalists.map((team, i) => ({ team, run: runs[i] })).sort((a, b) => goal(b.run) - goal(a.run)), tried };
+  return { teams: finalists.map((team, i) => ({ team, run: runs[i] })).sort((a, b) => goal(b.run) - goal(a.run)), tried: tried() };
+}
+
+export const isMaxed = (m: Member) => m.rank === 5 && (m.level ?? 100) === 100;
+const maxed = (m: Member): Member => { const { level: _, ...rest } = m; return { ...rest, rank: 5 }; };
+
+export interface Upgrade { from: Member; to: Member; team: Member[]; run: RunStats }
+export const UPGRADE_BUDGET = {
+  steps: 6, enough: 0.99, entry: [[12, 250], [60, 40], [400, 8], [2500, 1]], refit: [[12, 150], [60, 30], [400, 3]], refits: 3,
+  blocks: 20, block: 400, final: 10000,
+};
+/**
+ * A quién subir a nivel 100 y rango 5, de uno en uno. En cada paso prueba a meter ya subido a cualquiera de los tuyos, se
+ * queda con el que más ayuda y recoloca a los que no has subido. Un Pokémon subido ya no sale del equipo.
+ */
+export async function searchUpgrades({ team, fighters, bossId, dex, run, onProgress = () => {}, budget = UPGRADE_BUDGET }: {
+  team: Member[]; fighters: Member[]; bossId: number; dex: Dex; run: Runner; onProgress?: OnProgress; budget?: typeof UPGRADE_BUDGET;
+}): Promise<Upgrade[]> {
+  const { race, firstBetter } = arena(run, budget);
+  const raised = new Map(fighters.filter(m => !isMaxed(m)).map(m => [maxed(m), m]));
+  const steps: Upgrade[] = [];
+  let current = team;
+  const with_ = (list: Iterable<Member>) => {
+    const out: Member[][] = [];
+    for (const m of list) for (let i = 0; i < 6; i++) {
+      if (!raised.has(current[i]) && !current.includes(m) && !slotBlock(dex.get(m.id)!, i, current, bossId, dex)) out.push(put(current, i, m));
+    }
+    return out;
+  };
+  for (let step = 0; step < budget.steps; step++) {
+    onProgress(step / budget.steps, `Buscando a quién subir, paso ${step + 1}`);
+    const options = with_(raised.keys());
+    if (!options.length) break;
+    const next = await firstBetter(current, await race(options, budget.entry));
+    if (!next) break;
+    const to = next.find(m => !current.includes(m))!;
+    current = next;
+    for (let k = 0; k < budget.refits; k++) {
+      const better = await firstBetter(current, await race(with_(fighters), budget.refit));
+      if (!better) break;
+      current = better;
+    }
+    const [result] = await run([current], budget.final, 0, () => {});
+    steps.push({ from: raised.get(to)!, to, team: current, run: result });
+    if (result.wins / result.trials >= budget.enough) break;
+  }
+  return steps;
 }

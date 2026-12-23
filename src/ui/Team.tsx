@@ -60,7 +60,7 @@ export function Team({ game, dex, team, issues, onPick, onEdit, onChange, onLibr
                 <Art species={s} shiny={m.shiny} />
                 <span className="slot-name">{s.name}</span>
                 <Types species={s} game={game} />
-                {(m.level !== undefined || m.rank !== 5) && <small>Nv. {m.level ?? 100} · {m.rank ? `${m.rank} ★` : 'sin rango'}</small>}
+                <small>Nv. {m.level ?? 100} · {m.rank ? `${m.rank} ★` : 'sin rango'}</small>
                 <span className={m.nature ? 'nature' : 'nature is-neutral'} aria-label={`Naturaleza ${natureSpoken(m.nature)}`}>{m.nature ? natureLabel(m.nature) : 'Naturaleza neutra'}</span>
               </button>
               <button type="button" className="slot-remove" aria-label={`Quitar ${s.name}`} onClick={() => set(i, null)}>×</button>

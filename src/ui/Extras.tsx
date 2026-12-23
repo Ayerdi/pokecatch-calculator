@@ -8,12 +8,14 @@ import { Dialog } from './bits.tsx';
 import { natureShort, natureSpoken } from './labels.ts';
 import type { Outcome } from './Result.tsx';
 
-export function TeamStrip({ team, dex, natures = true, own }: { team: readonly Slot[]; dex: Dex; natures?: boolean; own?: Owned | null }) {
+export function TeamStrip({ team, dex, natures = true, own, detail = false }: { team: readonly Slot[]; dex: Dex; natures?: boolean; own?: Owned | null; /** Con rango, nivel si no es 100 y naturaleza aunque sea neutra. */ detail?: boolean }) {
   const missing = (m: Member) => !!own && !own.find(dex.get(m.id)!);
   return (
     <ul className="strip">
       {team.map((m, i) => m && (
         <li key={i} title={dex.get(m.id)!.name} className={missing(m) ? 'is-missing' : undefined}><Art species={dex.get(m.id)!} shiny={m.shiny} small /><span>{dex.get(m.id)!.name}</span>
+          {detail && <small>{m.rank ? `${m.rank} ★` : 'Sin rango'}{(m.level ?? 100) < 100 && `, nv. ${m.level}`}</small>}
+          {detail && !m.nature && <em className="nature is-neutral">Neutra</em>}
           {natures && m.nature && <em className="nature" aria-label={`naturaleza ${natureSpoken(m.nature)}`}>{natureShort(m.nature)}</em>}
           {missing(m) && <small>Te falta</small>}
         </li>

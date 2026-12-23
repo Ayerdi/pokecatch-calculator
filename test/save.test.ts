@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { kernelModule } from '../scripts/kernel-file.ts';
 import { ownedBox } from '../src/core/owned.ts';
-import { MY_TEAM_BUDGET, searchMyTeam } from '../src/core/my-team.ts';
+import { isMaxed, MY_TEAM_BUDGET, searchMyTeam, searchUpgrades } from '../src/core/my-team.ts';
 import { boostAt } from '../src/core/natures.ts';
 import { bookmarklet, natureFrom, readSave } from '../src/core/save.ts';
 import { searchSwaps } from '../src/core/search.ts';
@@ -113,6 +113,28 @@ test('el mejor equipo con los tuyos es legal, usa tus copias y encuentra el que 
   const top = Math.max(...short.map(x => sim.run(x.t, c, 0, 4000, false).wins / 4000));
   assert.ok(best.run.wins / best.run.trials > top - 0.03, `${best.run.wins / best.run.trials} frente a ${top}`);
   assert.deepEqual((await searchMyTeam({ fighters: own.fighters.slice(0, 4), seeds: [], bossId: c.bossId, dex, run, budget })).teams, []);
+});
+
+test('a quién subir: cada paso sube a uno de los tuyos y gana más', async () => {
+  const boss: Conditions = { ...c, bossId: 73831 };
+  const sim = createSimulator(game, kernelModule());
+  const run = async (teams: Member[][], n: number, from: number) => teams.map(t => sim.run(t, boss, from, n, false));
+  const weak = box.members.map(m => (m.id === 382 || m.id === 226 ? { ...m, rank: 0, level: 80 } : m));
+  const { fighters } = ownedBox(weak, game, dex);
+  const team = [143, 59, 9, 131, 248, 94].map(id => fighters.find(m => m.id === id)!);
+  const steps = await searchUpgrades({ team, fighters, bossId: 73831, dex, run });
+  assert.ok(steps.length >= 2);
+  assert.ok(steps.some(s => s.from.id === 382));
+  let wins = (await run([team], 10000, 0))[0].wins;
+  for (const [i, s] of steps.entries()) {
+    assert.ok(fighters.includes(s.from) && !isMaxed(s.from) && isMaxed(s.to) && s.to.shiny === s.from.shiny);
+    assert.deepEqual(teamIssues(s.team, 73831, dex), []);
+    // Los subidos se quedan y los demás van como los tienes.
+    for (const old of steps.slice(0, i + 1)) assert.ok(s.team.includes(old.to));
+    assert.equal(s.team.filter(m => !fighters.includes(m)).length, i + 1);
+    assert.ok(s.run.wins > wins);
+    wins = s.run.wins;
+  }
 });
 
 test('el botón de marcadores solo habla con la calculadora', () => {

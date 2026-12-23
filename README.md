@@ -15,7 +15,7 @@ Monta un equipo de seis, elige jefe y mira cuántas veces gana. Simula el combat
 - **Qué naturaleza le va a cada uno:** ajusta las del equipo entero y puede respetar las que ya hayas puesto.
 - **Comparar:** fija un equipo como referencia y mide la diferencia con las mismas tiradas.
 - **Mejores equipos:** el mejor que ha encontrado la calculadora contra cada jefe, con las naturalezas incluidas. «¿Te falta alguno?» dice con quién sustituir a cada uno y cuánto pierdes.
-- **Mis Pokémon:** trae tu partida con un botón de marcadores o pegándola. Los tuyos salen primero al elegir, los cambios pueden buscarse solo entre ellos, ves qué te falta de cada equipo recomendado y busca los seis que mejor te van contra un jefe.
+- **Mis Pokémon:** trae tu partida con un botón de marcadores o pegándola. Los tuyos salen primero al elegir, los cambios pueden buscarse solo entre ellos, ves qué te falta de cada equipo recomendado busca los seis que mejor te van contra un jefe y te dice a quién subir de rango para ganar más.
 - **Compartir:** tarjeta PNG de 1800 × 2250, clara u oscura, y un enlace que lleva dentro el equipo y las condiciones.
 
 ## Cómo calcula
@@ -80,7 +80,7 @@ El juego guarda la partida en el `localStorage` de su web, así que ninguna otra
 
 `src/core/save.ts` lee los dos formatos, normal y comprimido, y guarda solo especie, nivel, brillo, rango, naturaleza y vetos, más el Shinydex por región. Una naturaleza a medio entrenar se respeta tal cual (`levels`). `test/save.test.ts` lo compara con lo que devuelve el código del juego para una partida inventada: Shinydex por región y estadísticas de cada Pokémon.
 
-`src/core/my-team.ts` busca el mejor equipo con ellos, unos 2,7 millones de combates con 700 Pokémon.
+`src/core/my-team.ts` busca el mejor equipo con ellos, unos 2 millones de combates con 700 Pokémon. Si gana menos del 99 %, `searchUpgrades` dice a quién subir a nivel 100 y rango 5, de uno en uno y en orden, y a cuánto llega con cada subida.
 
 ### Límites
 

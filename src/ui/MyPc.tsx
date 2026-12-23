@@ -4,14 +4,14 @@ import { bookmarklet, GAME_ORIGIN, SAVE_KEY, strength, type Box } from '../core/
 import { num } from '../core/stats.ts';
 import type { Game, Member } from '../core/types.ts';
 import { Art } from './art.tsx';
-import { natureShort, natureSpoken, REGION } from './labels.ts';
+import { fold, natureShort, natureSpoken, REGION } from './labels.ts';
 
 /** «Nv. 72 · 3 ★ · ✦ +14 %»: lo que cambia entre tu copia y la de referencia. */
 export function Copy({ m }: { m: Member }) {
   return (
     <>
       Nv. {m.level ?? 100} · {m.rank ? `${m.rank} ★` : 'sin rango'}{m.shiny && ` · ✦ +${Math.round(m.bonus * 100)} %`}
-      {m.nature && <> · <span className="nature" aria-label={`naturaleza ${natureSpoken(m.nature)}`}>{natureShort(m.nature)}</span></>}
+      {' · '}<span className={m.nature ? 'nature' : 'nature is-neutral'} aria-label={`naturaleza ${natureSpoken(m.nature)}`}>{m.nature ? natureShort(m.nature) : 'naturaleza neutra'}</span>
     </>
   );
 }
@@ -25,6 +25,8 @@ export function MyPc({ game, dex, box, bossId, onSearch, onImport, onForget }: {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [limit, setLimit] = useState(24);
   const [target, setTarget] = useState(bossId);
   const button = useRef<HTMLAnchorElement>(null);
   const take = (value: string) => {
@@ -51,7 +53,8 @@ export function MyPc({ game, dex, box, bossId, onSearch, onImport, onForget }: {
     try { await navigator.clipboard.writeText(value); setCopied(what); } catch { prompt('Cópialo de aquí:', value); }
   };
   const strongest = box && [...box.members]
-    .sort((a, b) => strength(b, game) * dex.get(b.id)!.bst - strength(a, game) * dex.get(a.id)!.bst).slice(0, 12);
+    .sort((a, b) => strength(b, game) * dex.get(b.id)!.bst - strength(a, game) * dex.get(a.id)!.bst)
+    .filter(m => fold(dex.get(m.id)!.name).includes(fold(query.trim())));
   return (
     <main className="page pc" id="main">
       <header className="page-head">
@@ -92,12 +95,15 @@ export function MyPc({ game, dex, box, bossId, onSearch, onImport, onForget }: {
           <ul className="pc-regions">
             {box.regions.map(r => <li key={r.key}><span>{REGION[r.key]}</span><b>+{Math.round(r.bonus * 100)} %</b><small>{r.got} de {r.total} shinies</small></li>)}
           </ul>
-          <h3 className="group-title">Los más fuertes</h3>
+          <h3 className="group-title">Todos, del más fuerte al más flojo</h3>
+          <input className="search pc-search" type="search" placeholder="Buscar entre los tuyos" aria-label="Buscar entre los tuyos" value={query} onChange={e => { setQuery(e.target.value); setLimit(24); }} />
+          {!strongest.length && <p className="empty">No tienes ninguno que se llame «{query}».</p>}
           <ul className="pc-top">
-            {strongest.map(m => (
+            {strongest.slice(0, limit).map(m => (
               <li key={m.id}><Art species={dex.get(m.id)!} shiny={m.shiny} small /><span><b>{dex.get(m.id)!.name}</b><small><Copy m={m} /></small></span></li>
             ))}
           </ul>
+          {strongest.length > limit && <button type="button" className="btn" onClick={() => setLimit(limit + 120)}>Ver más ({num(strongest.length - limit)})</button>}
         </section>
       )}
       <section className="panel" aria-labelledby="pc-button">

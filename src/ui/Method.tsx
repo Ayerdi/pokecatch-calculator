@@ -32,7 +32,8 @@ export function Method({ meta }: { meta: Meta }) {
       <p>No es una demostración de que no exista otro mejor. Donde el equipo gana casi el 100 % da igual, porque no queda margen. En los jefes donde no llega, puede haber alguno que se haya escapado.</p>
       <h2>Tus Pokémon</h2>
       <p>En «Mis Pokémon» puedes traer tu partida. La página lee la copia que el juego guarda en tu navegador, se queda con tus Pokémon y cuenta tu Shinydex por región con la misma regla que el juego. No modifica la partida ni la envía a ningún sitio. Cada uno pelea con su nivel, su rango, su naturaleza, aunque esté a medio entrenar, y sus movimientos vetados. Los prestados no cuentan.</p>
-      <p>«Buscar mi mejor equipo» parte de los que tengas del equipo recomendado y de los más fuertes, prueba todos los cambios de un Pokémon, el orden y miles de cambios de dos en dos. Lo repite desde tres equipos distintos y mide los mejores en 10.000 combates. Tampoco es una demostración: con muchos Pokémon puede escaparse uno parecido.</p>
+      <p>«Buscar mi mejor equipo» parte de los que tengas del equipo recomendado y de los más fuertes, prueba todos los cambios de un Pokémon, el orden y miles de cambios de dos en dos. Lo repite desde dos equipos distintos y mide los mejores en 10.000 combates. Tampoco es una demostración: con muchos Pokémon puede escaparse uno parecido.</p>
+      <p>Si ese equipo gana menos del 99 %, te dice a quién subir. Prueba a cada uno de los tuyos a nivel 100 y rango 5 en cada hueco, se queda con el que más ayuda y vuelve a colocar a los que no has subido. Así hasta seis veces, o hasta llegar al 99 %. No cambia naturalezas ni cuenta las gemas.</p>
       <h2>Qué se da por hecho</h2>
       <ul>
         <li>Nivel 100 y rango 5 si no lo cambias ni usas los tuyos.</li>
