@@ -109,7 +109,7 @@ export function Swaps({ team, conditions, stateKey, dex, pool, blocked, onApply 
       swaps = best(swaps, await round(swaps, STAGES.screen, 0, 0.6, `Probando ${num(tried)} cambios`), STAGES.confirm.keep);
       swaps = best(swaps, await round(swaps, STAGES.confirm, 0.6, 0.78, `Repitiendo los ${swaps.length} mejores`), STAGES.final.keep);
       const [base, ...runs] = await round([{ slot: 0, species: dex.get(members[0].id)!, team: members }, ...swaps], STAGES.final, 0.78, 1, 'Midiendo los finalistas');
-      const rows = swaps.map((swap, i) => ({ swap, run: runs[i] })).sort((a, b) => score(b.run) - score(a.run));
+      const rows = swaps.map((swap, i) => ({ swap, run: runs[i] })).sort((a, b) => b.run.wins - a.run.wins || score(b.run) - score(a.run));
       setFound({ key: stateKey, base, rows, tried, team: members });
     } catch (e) {
       if (!isAbort(e)) setError('La búsqueda ha fallado. Prueba otra vez.');
