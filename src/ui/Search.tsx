@@ -58,7 +58,9 @@ function Status({ search }: { search: Search }) {
 }
 const names = (list: string[]) => new Intl.ListFormat('es', { type: 'conjunction' }).format(list);
 
-export function MyTeamSearch({ own, recommended, bossName, conditions, dex, pool, blocked, onApply }: {
+export function MyTeamSearch({ request, onRequestDone, own, recommended, bossName, conditions, dex, pool, blocked, onApply }: {
+  /** Mayor que 0 cuando se pide desde «Mis Pokémon»: la búsqueda arranca sola. */
+  request: number; onRequestDone: () => void;
   own: Owned | null; recommended: BestTeam | undefined; bossName: string; conditions: Conditions; dex: Dex; pool: SimPool; blocked: boolean;
   onApply: (team: Member[]) => void;
 }) {
@@ -67,6 +69,15 @@ export function MyTeamSearch({ own, recommended, bossName, conditions, dex, pool
   const key = Object.values(conditions).join();
   // La búsqueda es de un jefe concreto: si cambia, lo que haya en marcha ya no sirve.
   useEffect(() => search.cancel, [key, own]);
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!request || blocked || !own) return;
+    onRequestDone();
+    // Al cambiar de página se sube arriba del todo: se baja a la búsqueda justo después.
+    setTimeout(() => section.current?.scrollIntoView({ block: 'start' }), 50);
+    // Quien viene de ahí quiere ver su equipo, no el que hubiera puesto: se pone el mejor y se simula.
+    void go().then(best => best && onApply(best));
+  }, [request, blocked, own]);
   if (!own) {
     return (
       <section className="panel" aria-labelledby="mine-title">
@@ -82,12 +93,13 @@ export function MyTeamSearch({ own, recommended, bossName, conditions, dex, pool
     const seed = recommended?.team.map(id => mine.find(dex.get(id)!)).filter(m => m !== undefined) ?? [];
     const result = await search.start((run, onProgress) => searchMyTeam({ fighters: mine.fighters, seeds: [seed], bossId: conditions.bossId, dex, run, onProgress }));
     if (result) setFound({ key, own: mine, ...result });
+    return result?.teams[0]?.team;
   }
   const current = found?.key === key && found.own === own ? found : null;
   // La cifra publicada es de Élite VI, de día y con el clima de la zona.
   const usual = conditions.stage === 6 && conditions.weather === 'zone' && conditions.phase !== 'night';
   return (
-    <section className="panel" aria-labelledby="mine-title">
+    <section className="panel" aria-labelledby="mine-title" ref={section}>
       <div className="section-head"><h2 id="mine-title">El mejor equipo con los tuyos</h2></div>
       <p>Busca entre los Pokémon de tu partida los seis que más ganan a {bossName}, tal como los tienes ahora.</p>
       {search.progress

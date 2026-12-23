@@ -91,6 +91,7 @@ function App({ game, meta, best, dex }: Data) {
   const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? 'light');
   const [natureRequest, setNatureRequest] = useState(0);
   const [swapRequest, setSwapRequest] = useState(0);
+  const [mineRequest, setMineRequest] = useState(0);
   const abort = useRef<AbortController | null>(null);
 
   const { conditions, team } = state;
@@ -231,7 +232,15 @@ function App({ game, meta, best, dex }: Data) {
 
       {outdated && <p className="notice" role="status">El juego se ha actualizado después de {meta.gameVersion}, la última versión que hemos revisado. Si ha cambiado algo del combate, estas cifras pueden no cuadrar.</p>}
       {route === 'equipos' && <BestTeams game={game} dex={dex} teams={best} own={own} onLoad={loadBest} />}
-      {route === 'pc' && <MyPc game={game} dex={dex} box={box} onImport={importSave} onForget={forget} />}
+      {route === 'pc' && <MyPc game={game} dex={dex} box={box} onImport={importSave} onForget={forget} bossId={boss.id}
+        onSearch={bossId => {
+          const next = { ...state, conditions: { ...conditions, bossId, stage: 6, weather: 'zone' } };
+          booted.current = true;
+          abort.current?.abort();
+          setState(next);
+          setMineRequest(n => n + 1);
+          location.hash = `#/?${encodeState(next, game)}`;
+        }} />}
       {route === 'metodo' && <Method meta={meta} />}
       {route === 'simular' && (
         <main id="main" tabIndex={-1}>
@@ -290,10 +299,12 @@ function App({ game, meta, best, dex }: Data) {
               onAdvice={() => setSwapRequest(n => n + 1)}
             />
             <div className="details">
-              {outcome && !stale && <Breakdown outcome={outcome} dex={dex} bossHp={sheet.hp} />}
+              {!own && outcome && !stale && <Breakdown outcome={outcome} dex={dex} bossHp={sheet.hp} />}
               <MyTeamSearch
+                request={mineRequest} onRequestDone={() => setMineRequest(0)}
                 own={own} recommended={recommended} bossName={bossSpecies.name} conditions={conditions} dex={dex} pool={pool} blocked={busy} onApply={applyTeam}
               />
+              {own && outcome && !stale && <Breakdown outcome={outcome} dex={dex} bossHp={sheet.hp} />}
               <Swaps
                 own={own} team={team} conditions={conditions} stateKey={key} dex={dex} sim={sim} pool={pool} blocked={issues.length > 0 || busy}
                 request={swapRequest} onRequestDone={() => setSwapRequest(0)} onApply={applyTeam}

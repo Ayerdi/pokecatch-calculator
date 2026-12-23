@@ -19,12 +19,13 @@ export function Copy({ m }: { m: Member }) {
 const COPY_LINE = `copy(localStorage.getItem('${SAVE_KEY}'))`;
 const site = () => `${location.origin}${location.pathname}`;
 
-export function MyPc({ game, dex, box, onImport, onForget }: {
-  game: Game; dex: Dex; box: Box | null; onImport: (text: string) => string | null; onForget: () => void;
+export function MyPc({ game, dex, box, bossId, onSearch, onImport, onForget }: {
+  game: Game; dex: Dex; box: Box | null; bossId: number; onSearch: (bossId: number) => void; onImport: (text: string) => string | null; onForget: () => void;
 }) {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [target, setTarget] = useState(bossId);
   const button = useRef<HTMLAnchorElement>(null);
   const take = (value: string) => {
     const problem = onImport(value);
@@ -59,6 +60,24 @@ export function MyPc({ game, dex, box, onImport, onForget }: {
         <p>Todo se queda en este navegador. De la partida solo se guardan los Pokémon y el Shinydex, y nada se envía a ningún sitio.</p>
       </header>
       {error && <p className="hint hint-warn" role="alert">{error}</p>}
+      {box && strongest && (
+        <section className="panel" aria-labelledby="pc-next">
+          <h2 id="pc-next">¿A quién quieres ganar?</h2>
+          <p>Elige jefe y te busco los seis de los tuyos que más le ganan.</p>
+          <form className="swap-tools" onSubmit={e => { e.preventDefault(); onSearch(target); }}>
+            <label className="inline-field">Jefe
+              <select value={target} onChange={e => setTarget(Number(e.target.value))}>
+                {([['mega', 'Incursiones Mega'], ['elite', 'Élite VI']] as const).map(([set, label]) => (
+                  <optgroup key={set} label={label}>
+                    {game.bosses.filter(b => b.set === set).map(b => <option key={b.id} value={b.id}>{dex.get(b.id)!.name}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            <button type="submit" className="btn btn-main">Buscar mi mejor equipo</button>
+          </form>
+        </section>
+      )}
       {box && strongest && (
         <section className="panel" aria-labelledby="pc-title">
           <div className="section-head">

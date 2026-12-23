@@ -408,6 +408,22 @@ async function pc() {
   await calc.keyboard.press('Escape');
   step('en el selector salen primero los tuyos');
 
+  // Desde la página de importar: elegir jefe y que la búsqueda arranque sola.
+  await calc.goto(`${URL_}#/pc`);
+  await shot(calc, 'pc-siguiente', false);
+  await calc.getByLabel('Jefe').selectOption({ label: 'Yveltal' });
+  await calc.getByRole('button', { name: 'Buscar mi mejor equipo' }).click();
+  await calc.waitForSelector('.mine-list > li', { timeout: 90_000 });
+  assert.equal(await calc.locator('h1').innerText(), 'Yveltal');
+  assert.ok(await calc.locator('#mine-title').evaluate(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }));
+  await settled(calc);
+  assert.equal(await calc.locator('.big-rate').innerText(), await calc.locator('.mine-rate b').first().innerText());
+  await shot(calc, 'busqueda-directa', false);
+  await calc.goto(`${URL_}${UNTUNED}`);
+  await calc.getByRole("button", { name: "Simular 10.000" }).click();
+  await settled(calc);
+  step('elegir jefe al importar lanza la búsqueda');
+
   await calc.getByRole('button', { name: 'Buscar', exact: true }).click();
   await calc.waitForSelector('.swap-list li', { timeout: 120_000 });
   assert.ok(await calc.getByLabel('Solo mis Pokémon').isChecked());
