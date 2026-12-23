@@ -2,6 +2,11 @@
 
 Lo que cambia para quien usa la calculadora. La web enseña este mismo archivo en «Novedades».
 
+## 1.9 · 23 de diciembre de 2026
+
+- **Corrección en «A quién subir»:** comparaba a los tuyos con la naturaleza de ahora, casi siempre neutra, y así elegía mal. Ahora cada paso te dice también qué naturaleza ponerle, y a los que ya están a rango 5 les busca solo eso.
+- **El recomendado con los tuyos:** si tienes los seis, te dice cuánto ganarías con tus copias y cuántas gemas te faltan.
+
 ## 1.8 · 23 de diciembre de 2026
 
 - **A quién subir, más fino:** cuenta los rangos que ya tienes y las gemas que faltan, y enseña qué otros Pokémon te sirven en cada paso.

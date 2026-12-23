@@ -1,7 +1,8 @@
 import { isLegend, slotBlock, teamIssues, type Dex } from './legality.ts';
 import type { OnProgress, Runner } from './search.ts';
+import { NATURES, raises, sameNature } from './natures.ts';
 import { gemsToMax } from './save.ts';
-import type { Member, RunStats } from './types.ts';
+import type { Member, Nature, RunStats } from './types.ts';
 
 export interface MyTeam { team: Member[]; run: RunStats }
 export const MY_TEAM_BUDGET = {
@@ -140,62 +141,89 @@ export async function searchMyTeam({ fighters, seeds, bossId, dex, run, onProgre
 }
 
 export const isMaxed = (m: Member) => m.rank === 5 && (m.level ?? 100) === 100;
-const maxed = (m: Member): Member => { const { level: _, ...rest } = m; return { ...rest, rank: 5 }; };
+/** A tope: nivel 100, rango 5 y la naturaleza al máximo. */
+export const invest = (m: Member, nature: Nature | null): Member => { const { level: _, ...rest } = m; return { ...rest, rank: 5, nature }; };
 
 export interface Upgrade {
   from: Member; to: Member; team: Member[]; run: RunStats;
-  /** Otros que en ese paso ayudan casi lo mismo, y cuánto menos (o más) ganas con ellos. */
+  /** Otros que en ese paso también sirven, y cuánto menos (o más) ganas con ellos. */
   also: { from: Member; diff: number }[];
 }
-/** `gem`: lo que tiene que ganar de más quien pida una gema más. `also`: hasta cuánto menos se enseña como parecido. */
+/**
+ * `gem`: lo que tiene que ganar de más quien pida una gema más. `retrain`: lo mismo para cambiar una naturaleza que ya está
+ * entrenada. `also`: hasta cuánto menos se enseña como alternativa.
+ */
 export const UPGRADE_BUDGET = {
-  steps: 6, enough: 0.99, entry: [[12, 250], [60, 60], [400, 24]], finalists: 8, also: 0.04, gem: 0.003, refit: [[12, 150], [60, 30], [400, 3]], refits: 3,
-  blocks: 20, block: 400, final: 10000,
+  steps: 6, enough: 0.99, entry: [[12, 300], [60, 60], [400, 24]], finalists: 8, also: 0.04, gem: 0.003, retrain: 0.01,
+  nature: [[300, 8], [1500, 3]], refit: [[12, 150], [60, 30], [400, 3]], refits: 3, blocks: 20, block: 400, final: 10000,
 };
 /**
- * A quién subir a nivel 100 y rango 5, de uno en uno. En cada paso prueba a meter ya subido a cualquiera de los tuyos, se
- * queda con el que más ayuda y recoloca a los que no has subido. Entre los que ayudan casi igual, el que menos gemas pide. Un Pokémon subido ya no sale del equipo.
+ * En quién invertir, de uno en uno: nivel 100, rango 5 y la naturaleza que mejor le va contra ese jefe. En cada paso prueba
+ * a cualquiera de los tuyos, se queda con el que más ayuda y recoloca a los demás. Entre los que ayudan casi igual, el que
+ * menos gemas pide. Quien ya está a rango 5 solo necesita la naturaleza. En quien has invertido ya no sale del equipo.
  */
-export async function searchUpgrades({ team, fighters, raisable, bossId, dex, run, onProgress = () => {}, budget = UPGRADE_BUDGET }: {
-  team: Member[]; fighters: Member[]; raisable: Member[]; bossId: number; dex: Dex; run: Runner; onProgress?: OnProgress; budget?: typeof UPGRADE_BUDGET;
+export async function searchUpgrades({ team, fighters, raisable, likely, bossId, dex, run, onProgress = () => {}, budget = UPGRADE_BUDGET }: {
+  team: Member[]; fighters: Member[]; raisable: Member[];
+  /** Naturalezas con más sentido para ese Pokémon contra este jefe, de más a menos. */
+  likely: (id: number) => Nature[];
+  bossId: number; dex: Dex; run: Runner; onProgress?: OnProgress; budget?: typeof UPGRADE_BUDGET;
 }): Promise<Upgrade[]> {
   const { race, firstBetter } = arena(run, budget);
-  const raised = new Map(raisable.filter(m => !isMaxed(m)).map(m => [maxed(m), m]));
+  /** La que tiene, terminada de entrenar. */
+  const own = (m: Member): Nature | null => (m.nature && raises(m.nature).length ? { up: m.nature.up, down: m.nature.down } : null);
+  const origin = new Map<Member, Member>();
+  const option = (from: Member, nature: Nature | null) => { const to = invest(from, nature); origin.set(to, from); return to; };
+  const options = raisable.flatMap(from => {
+    const natures = [own(from), ...likely(from.id).slice(0, 2)].filter((n, i, all) => n && all.findIndex(x => sameNature(x, n)) === i);
+    return natures.filter(n => !isMaxed(from) || !sameNature(n, from.nature)).map(n => option(from, n));
+  });
+  const cost = (to: Member) => {
+    const from = origin.get(to)!;
+    return budget.gem * gemsToMax(from) + (own(from) && !sameNature(own(from), to.nature) ? budget.retrain : 0);
+  };
   const steps: Upgrade[] = [];
   let current = team;
-  const with_ = (list: Iterable<Member>) => {
+  const swapsWith = (list: Member[]) => {
     const out: Member[][] = [];
     for (const m of list) for (let i = 0; i < 6; i++) {
-      if (!raised.has(current[i]) && !current.includes(m) && !slotBlock(dex.get(m.id)!, i, current, bossId, dex)) out.push(put(current, i, m));
+      if (!origin.has(current[i]) && !current.includes(m) && !slotBlock(dex.get(m.id)!, i, current, bossId, dex)) out.push(put(current, i, m));
     }
     return out;
   };
   for (let step = 0; step < budget.steps; step++) {
     onProgress(step / budget.steps, `Buscando a quién subir, paso ${step + 1}`);
-    const options = with_(raised.keys());
-    if (!options.length) break;
-    // De cada Pokémon, su mejor hueco. La última comparación va en tiradas nuevas.
+    const list = swapsWith(options);
+    if (!list.length) break;
+    // De cada Pokémon, su mejor hueco y naturaleza. La última comparación va en tiradas nuevas.
     const entrant = (t: Member[]) => t.find(m => !current.includes(m))!;
     const seen = new Set<Member>();
-    const short = (await race(options, budget.entry)).filter(t => !seen.has(entrant(t)) && !!seen.add(entrant(t))).slice(0, budget.finalists);
+    const short = (await race(list, budget.entry)).filter(t => {
+      const from = origin.get(entrant(t))!;
+      return !seen.has(from) && !!seen.add(from);
+    }).slice(0, budget.finalists);
     const tests = await run(short, budget.final, 8_000_000 + step * budget.final, () => {});
     const scored = short.map((t, i) => {
       const to = entrant(t);
-      return { t, to, wins: tests[i].wins / budget.final, v: goal(tests[i]) - budget.gem * gemsToMax(raised.get(to)!) };
+      return { t, to, wins: tests[i].wins / budget.final, v: goal(tests[i]) - cost(to) };
     }).sort((a, b) => b.v - a.v);
     const next = await firstBetter(current, scored.map(x => x.t));
     if (!next) break;
-    const { to, wins } = scored.find(x => x.t === next)!;
-    const also = scored.filter(x => dex.get(x.to.id)!.num !== dex.get(to.id)!.num && x.wins > wins - budget.also && x.wins > wins / 2)
-      .slice(0, 3).map(x => ({ from: raised.get(x.to)!, diff: x.wins - wins }));
-    current = next;
+    const { to: first, wins } = scored.find(x => x.t === next)!;
+    const from = origin.get(first)!;
+    const also = scored.filter(x => dex.get(x.to.id)!.num !== dex.get(from.id)!.num && x.wins > wins - budget.also && x.wins > wins / 2)
+      .slice(0, 3).map(x => ({ from: origin.get(x.to)!, diff: x.wins - wins }));
+    // Ya elegido, se le prueban las 20 naturalezas. Se cambia solo si gana con claridad.
+    const slot = next.indexOf(first);
+    const natures = NATURES.filter(n => !sameNature(n, first.nature)).map(n => put(next, slot, option(from, n)));
+    current = await firstBetter(next, await race(natures, budget.nature)) ?? next;
+    const to = current[slot];
     for (let k = 0; k < budget.refits; k++) {
-      const better = await firstBetter(current, await race(with_(fighters), budget.refit));
+      const better = await firstBetter(current, await race(swapsWith(fighters), budget.refit));
       if (!better) break;
       current = better;
     }
     const [result] = await run([current], budget.final, 0, () => {});
-    steps.push({ from: raised.get(to)!, to, team: current, run: result, also });
+    steps.push({ from, to, team: current, run: result, also });
     if (result.wins / result.trials >= budget.enough) break;
   }
   return steps;

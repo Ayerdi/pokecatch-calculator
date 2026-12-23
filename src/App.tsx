@@ -305,7 +305,7 @@ function App({ game, meta, best, dex }: Data) {
               {!own && outcome && !stale && <Breakdown outcome={outcome} dex={dex} bossHp={sheet.hp} />}
               <MyTeamSearch
                 request={mineRequest} onRequestDone={() => setMineRequest(0)}
-                own={own} recommended={recommended} bossName={bossSpecies.name} conditions={conditions} dex={dex} pool={pool} blocked={busy} onApply={applyTeam}
+                own={own} sim={sim} recommended={recommended} bossName={bossSpecies.name} conditions={conditions} dex={dex} pool={pool} blocked={busy} onApply={applyTeam}
               />
               {own && outcome && !stale && <Breakdown outcome={outcome} dex={dex} bossHp={sheet.hp} />}
               <Swaps

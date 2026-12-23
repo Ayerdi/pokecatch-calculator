@@ -80,7 +80,7 @@ El juego guarda la partida en el `localStorage` de su web, así que ninguna otra
 
 `src/core/save.ts` lee los dos formatos, normal y comprimido, y guarda solo especie, nivel, brillo, rango, naturaleza y vetos, más el Shinydex por región. Una naturaleza a medio entrenar se respeta tal cual (`levels`). `test/save.test.ts` lo compara con lo que devuelve el código del juego para una partida inventada: Shinydex por región y estadísticas de cada Pokémon.
 
-`src/core/my-team.ts` busca el mejor equipo con ellos, unos 2 millones de combates con 700 Pokémon. Si gana menos del 99 %, `searchUpgrades` dice a quién subir a nivel 100 y rango 5, de uno en uno y en orden, y a cuánto llega con cada subida.
+`src/core/my-team.ts` busca el mejor equipo con ellos, unos 2 millones de combates con 700 Pokémon. Si gana menos del 99 %, `searchUpgrades` dice a quién subir a nivel 100 y rango 5 y con qué naturaleza, de uno en uno y en orden, y a cuánto llega con cada subida.
 
 ### Límites
 

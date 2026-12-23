@@ -9,6 +9,8 @@ export interface Owned {
   fighters: Member[];
   /** A quién se puede subir: los de arriba y las copias que darían más a tope. */
   raisable: Member[];
+  /** Tu copia que más daría a tope. */
+  promise: (s: Species) => Member | undefined;
   exact: (id: number) => Member | undefined;
   find: (s: Species) => Member | undefined;
 }
@@ -20,7 +22,9 @@ export function ownedBox({ members, raise = [] }: { members: Member[]; raise?: M
     const key = looks(dex.get(m.id)!);
     if (!byLook.has(key)) byLook.set(key, m);
   }
+  const later = new Map(raise.map(m => [m.id, m]));
+  const find = (s: Species) => exact.get(s.id) ?? byLook.get(looks(s));
   return {
-    fighters: [...byLook.values()], raisable: [...byLook.values(), ...raise], exact: id => exact.get(id), find: s => exact.get(s.id) ?? byLook.get(looks(s)),
+    fighters: [...byLook.values()], raisable: [...byLook.values(), ...raise], exact: id => exact.get(id), find, promise: s => { const m = find(s); return m && (later.get(m.id) ?? m); },
   };
 }

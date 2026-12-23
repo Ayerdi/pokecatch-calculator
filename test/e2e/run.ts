@@ -448,7 +448,7 @@ async function pc() {
   await goal.getByRole('button').click();
   await settled(calc);
   assert.equal(await calc.locator('.big-rate').innerText(), reach);
-  assert.match(await goal.innerText(), /\d+ gemas/);
+  assert.match(await goal.innerText(), /naturaleza/i);
   step(`a quién subir: hasta el ${reach}, la misma cifra al probarlo`);
   const promised = await calc.locator('.mine-rate b').first().innerText();
   await calc.locator('.mine-list > li').first().getByRole('button').click();
@@ -475,6 +475,12 @@ async function pc() {
   await row.getByRole('button', { name: 'Cargar con los tuyos contra Mega Latias' }).click();
   await settled(calc);
   assert.equal(await calc.locator('.slot', { hasText: '3 ★' }).count(), 6);
+  await calc.getByRole('button', { name: 'Buscar mi mejor equipo' }).click();
+  await calc.getByRole('heading', { name: 'El recomendado con los tuyos' }).waitFor({ timeout: 60_000 });
+  await calc.locator('.panel', { has: calc.locator('#mine-title') }).screenshot({ path: path.join(OUT, 'recomendado-tuyo.png') });
+  await calc.getByRole('button', { name: 'Probar el recomendado con los tuyos a tope' }).click();
+  await settled(calc);
+  assert.equal(await calc.locator('.slot', { hasText: '5 ★' }).count(), 6);
   step('pegar la partida y cargar un recomendado con los tuyos');
 
   await calc.setViewportSize({ width: 390, height: 844 });

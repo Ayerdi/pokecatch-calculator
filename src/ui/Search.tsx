@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Dex } from '../core/legality.ts';
-import { searchMyTeam, searchUpgrades, UPGRADE_BUDGET, type MyTeam, type Upgrade } from '../core/my-team.ts';
-import { sameNature } from '../core/natures.ts';
+import { invest, isMaxed, searchMyTeam, searchUpgrades, UPGRADE_BUDGET, type MyTeam, type Upgrade } from '../core/my-team.ts';
+import { likelyNatures, sameNature } from '../core/natures.ts';
 import type { Owned } from '../core/owned.ts';
 import { isAbort, type SimPool } from '../core/pool.ts';
 import { clearDiff, NATURE_BUDGET, searchNatures, searchSwaps, SWAP_BUDGET, type NatureRow, type OnProgress, type Runner, type SwapResult } from '../core/search.ts';
@@ -59,14 +59,14 @@ function Status({ search }: { search: Search }) {
 }
 const names = (list: string[]) => new Intl.ListFormat('es', { type: 'conjunction' }).format(list);
 
-export function MyTeamSearch({ request, onRequestDone, own, recommended, bossName, conditions, dex, pool, blocked, onApply }: {
+export function MyTeamSearch({ request, onRequestDone, sim, own, recommended, bossName, conditions, dex, pool, blocked, onApply }: {
   /** Mayor que 0 cuando se pide desde «Mis Pokémon»: la búsqueda arranca sola. */
   request: number; onRequestDone: () => void;
-  own: Owned | null; recommended: BestTeam | undefined; bossName: string; conditions: Conditions; dex: Dex; pool: SimPool; blocked: boolean;
+  sim: Simulator; own: Owned | null; recommended: BestTeam | undefined; bossName: string; conditions: Conditions; dex: Dex; pool: SimPool; blocked: boolean;
   onApply: (team: Member[]) => void;
 }) {
   const [found, setFound] = useState<{ key: string; own: Owned; teams: MyTeam[]; tried: number } | null>(null);
-  const [plan, setPlan] = useState<{ key: string; own: Owned; steps: Upgrade[] } | null>(null);
+  const [plan, setPlan] = useState<{ key: string; own: Owned; steps: Upgrade[]; goal: { from: Member[]; team: Member[]; run: RunStats } | null } | null>(null);
   const search = useSearch(pool, conditions);
   const key = Object.values(conditions).join();
   // La búsqueda es de un jefe concreto: si cambia, lo que haya en marcha ya no sirve.
@@ -101,11 +101,21 @@ export function MyTeamSearch({ request, onRequestDone, own, recommended, bossNam
     if (!best) return;
     if (use) onApply(best.team);
     if (best.run.wins / best.run.trials >= UPGRADE_BUDGET.enough) return;
-    const steps = await search.start((run, onProgress) => searchUpgrades({ team: best.team, fighters: mine.fighters, raisable: mine.raisable, bossId: conditions.bossId, dex, run, onProgress }));
-    if (steps) setPlan({ key, own: mine, steps });
+    const next = await search.start(async (run, onProgress) => {
+      const likely = (id: number) => likelyNatures(sim, id, conditions);
+      const steps = await searchUpgrades({ team: best.team, fighters: mine.fighters, raisable: mine.raisable, likely, bossId: conditions.bossId, dex, run, onProgress });
+      // El otro camino: el equipo recomendado con tus copias a tope y las naturalezas publicadas.
+      const from = recommended?.team.map(id => mine.promise(dex.get(id)!)) ?? [];
+      if (from.length !== 6 || from.some(m => !m)) return { steps, goal: null };
+      const team = (from as Member[]).map((m, i) => invest(m, recommended!.natures?.[i] ?? null));
+      return { steps, goal: { from: from as Member[], team, run: (await run([team], UPGRADE_BUDGET.final, 0, () => {}))[0] } };
+    });
+    if (next) setPlan({ key, own: mine, ...next });
   }
   const current = found?.key === key && found.own === own ? found : null;
-  const upgrades = plan?.key === key && plan.own === own ? plan.steps : null;
+  const advice = plan?.key === key && plan.own === own ? plan : null;
+  const upgrades = advice?.steps;
+  const gems = (list: Member[]) => list.reduce((a, m) => a + gemsToMax(m), 0);
   // La cifra publicada es de Élite VI, de día y con el clima de la zona.
   const usual = conditions.stage === 6 && conditions.weather === 'zone' && conditions.phase !== 'night';
   return (
@@ -142,9 +152,9 @@ export function MyTeamSearch({ request, onRequestDone, own, recommended, bossNam
               {!upgrades.length && <p>Subir a uno solo de los tuyos no cambia nada con claridad.</p>}
               {upgrades.length > 0 && (
                 <>
-                  <p>En este orden. Cada cifra es la que tendrías con ese y los anteriores a nivel 100 y rango 5.</p>
+                  <p>En este orden. Cada cifra es la que tendrías con ese y los anteriores a nivel 100, a rango 5 y con la naturaleza que pone. En total son {gems(upgrades.map(u => u.from))} gemas.</p>
                   <ol className="mine-list">
-                    {upgrades.map(({ from, team, run, also }, i) => {
+                    {upgrades.map(({ from, to, team, run, also }, i) => {
                       const s = dex.get(from.id)!;
                       const was = i ? upgrades[i - 1].team : current.teams[0].team;
                       const outs = was.filter(m => !team.some(x => x.id === m.id)).map(m => dex.get(m.id)!.name);
@@ -156,7 +166,8 @@ export function MyTeamSearch({ request, onRequestDone, own, recommended, bossNam
                             <Art species={s} shiny={from.shiny} small />
                             <span>
                               <b>{i + 1}. {s.name}{from.shiny && ' ✦'}</b>
-                              <small>{[from.rank < 5 && `De rango ${from.rank} a 5`, (from.level ?? 100) < 100 && `de nivel ${from.level} a 100`].filter(Boolean).join(' y ').replace(/^d/, 'D')}{from.rank < 5 && `, ${gemsToMax(from)} gemas`}. Naturaleza {natureSpoken(from.nature)}.</small>
+                              <small>{isMaxed(from) ? 'Ya está a rango 5' : `${[from.rank < 5 && `De rango ${from.rank} a 5`, (from.level ?? 100) < 100 && `de nivel ${from.level} a 100`].filter(Boolean).join(' y ').replace(/^d/, 'D')}${from.rank < 5 ? `, ${gemsToMax(from)} gemas` : ''}`}.</small>
+                              <small>{sameNature(from.nature, to.nature) ? 'Deja la naturaleza que tiene' : 'Ponle naturaleza'}: <span className="nature">{natureLabel(to.nature)}</span></small>
                               {outs.length > 0 && <small>Sale{outs.length > 1 && 'n'} {names(outs)}{others.length > 0 && ` y entra${others.length > 1 ? 'n' : ''} también ${names(others)}`}.</small>}
                               {also.length > 0 && <small>También sirve{also.length > 1 && "n"}: {names(also.map(a => `${dex.get(a.from.id)!.name} de rango ${a.from.rank} (${pp(a.diff)})`))}.</small>}
                             </span>
@@ -166,7 +177,21 @@ export function MyTeamSearch({ request, onRequestDone, own, recommended, bossNam
                       );
                     })}
                   </ol>
-                  <p className="hint">Solo cuenta con Pokémon que ya tienes. Entre los que ayudan casi lo mismo, pone antes al que menos gemas pide. Cada vez que subes un rango, el juego te devuelve el nivel a 5: hay que volver a llevarlo a 100.</p>
+                  <p className="hint">Solo cuenta con Pokémon que ya tienes. Los que no salen en la lista siguen con la naturaleza de ahora. Entre los que ayudan casi lo mismo, pone antes al que menos gemas pide. Cada vez que subes un rango, el juego te devuelve el nivel a 5: hay que volver a llevarlo a 100.</p>
+                </>
+              )}
+              {advice?.goal && (
+                <>
+                  <h3>El recomendado con los tuyos</h3>
+                  <p>También tienes los seis del equipo recomendado. Subiéndolos todos y con estas naturalezas, son {gems(advice.goal.from)} gemas.</p>
+                  <ul className="mine-list">
+                    <li>
+                      <span className="mine-rate"><b>{rate(advice.goal.run.wins / advice.goal.run.trials)}</b><small>a tope</small></span>
+                      <TeamStrip team={advice.goal.team.map((m, i) => ({ ...m, rank: advice.goal!.from[i].rank, level: advice.goal!.from[i].level }))} dex={dex} detail />
+                      <button type="button" className="btn" onClick={() => onApply(advice.goal!.team)} aria-label="Probar el recomendado con los tuyos a tope">Probar</button>
+                    </li>
+                  </ul>
+                  <p className="hint">Debajo de cada uno, el rango y el nivel que tiene ahora y la naturaleza que necesita. La cifra publicada es con los seis shiny y un +10 %; esta usa tus copias y tu Shinydex, por eso no coinciden.</p>
                 </>
               )}
             </div>

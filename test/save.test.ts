@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { kernelModule } from '../scripts/kernel-file.ts';
 import { ownedBox } from '../src/core/owned.ts';
 import { isMaxed, MY_TEAM_BUDGET, searchMyTeam, searchUpgrades } from '../src/core/my-team.ts';
-import { boostAt } from '../src/core/natures.ts';
+import { boostAt, likelyNatures } from '../src/core/natures.ts';
 import { bookmarklet, gemsToMax, natureFrom, readSave } from '../src/core/save.ts';
 import { searchSwaps } from '../src/core/search.ts';
 import { decodeState, encodeState, newMember } from '../src/core/share.ts';
@@ -131,13 +131,13 @@ test('a quién subir: cada paso sube a uno de los tuyos y gana más', async () =
   const weak = box.members.map(m => (m.id === 382 || m.id === 226 ? { ...m, rank: 0, level: 80 } : m));
   const { fighters, raisable } = ownedBox({ members: weak }, game, dex);
   const team = [143, 59, 9, 131, 248, 94].map(id => fighters.find(m => m.id === id)!);
-  const steps = await searchUpgrades({ team, fighters, raisable, bossId: 73831, dex, run });
+  const steps = await searchUpgrades({ team, fighters, raisable, likely: id => likelyNatures(sim, id, boss), bossId: 73831, dex, run });
   assert.ok(steps.length >= 2);
   assert.ok(steps.some(s => s.from.id === 382));
   const [start] = await run([team], 10000, 0);
   let last = start.wins + start.damage;
   for (const [i, s] of steps.entries()) {
-    assert.ok(fighters.includes(s.from) && !isMaxed(s.from) && isMaxed(s.to) && s.to.shiny === s.from.shiny);
+    assert.ok(fighters.includes(s.from) && isMaxed(s.to) && s.to.shiny === s.from.shiny);
     assert.deepEqual(teamIssues(s.team, 73831, dex), []);
     // Los subidos se quedan y los demás van como los tienes.
     for (const old of steps.slice(0, i + 1)) assert.ok(s.team.includes(old.to));
