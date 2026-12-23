@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { kernelModule } from './kernel-file.ts';
 import { createSimulator } from '../src/core/simulator.ts';
 import { newMember } from '../src/core/share.ts';
 
@@ -10,7 +11,7 @@ const DATA = path.resolve(import.meta.dirname, '../public/data');
 const read = (f: string) => JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8'));
 
 if (!isMainThread) {
-  const sim = createSimulator(read('game.json'));
+  const sim = createSimulator(read('game.json'), kernelModule());
   parentPort!.on('message', ({ bossId, team, natures }) => {
     const r = sim.run(team.map((id: number, i: number) => ({ ...newMember(id), nature: natures?.[i] ?? null })), { bossId, stage: 6, phase: 'day', weather: 'zone' }, 0, workerData.trials, false);
     parentPort!.postMessage({ bossId, measured: { wins: r.wins, trials: r.trials, damage: r.damage / r.trials, rounds: r.rounds / r.trials } });
@@ -28,8 +29,7 @@ if (!isMainThread) {
     worker.on('message', ({ bossId, measured }) => {
       best.teams.find((t: any) => t.bossId === bossId).measured = measured;
       fs.writeFileSync(path.join(DATA, 'best-teams.json'), JSON.stringify(best));
-      const old = best.teams.find((t: any) => t.bossId === bossId).published.rate;
-      console.log(bossId, (measured.wins / trials * 100).toFixed(2), 'publicado', (old * 100).toFixed(2), `(quedan ${--left})`);
+      console.log(bossId, (measured.wins / trials * 100).toFixed(2), `(quedan ${--left})`);
       next();
     });
     next();

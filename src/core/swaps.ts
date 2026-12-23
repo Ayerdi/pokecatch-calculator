@@ -6,7 +6,7 @@ export interface SwapOptions { slots: number[]; allowMega: boolean; allowLegend:
 export interface Swap { slot: number; species: Species; team: Member[] }
 
 /** Formas que solo cambian de aspecto pelean igual: se prueba una por grupo. */
-function distinctFighters(species: Species[]): Species[] {
+export function distinctFighters(species: Species[]): Species[] {
   const seen = new Set<string>();
   return species.filter(s => {
     if (s.baby || !s.lastEvo) return false;

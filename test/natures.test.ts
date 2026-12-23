@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { ALL_NATURES, likelyNatures, NATURES } from '../src/core/natures.ts';
 import { searchNatures, searchSwaps, type Runner } from '../src/core/search.ts';
 import { bestTeamMembers, decodeState, encodeState, newMember } from '../src/core/share.ts';
+import { kernelModule } from '../scripts/kernel-file.ts';
 import { createSimulator } from '../src/core/simulator.ts';
 import { pairedDiff, pp, rate } from '../src/core/stats.ts';
 import { legalSwaps } from '../src/core/swaps.ts';
@@ -12,7 +13,7 @@ import type { BestTeam, Conditions, Game } from '../src/core/types.ts';
 const read = (f: string) => JSON.parse(fs.readFileSync(new URL(`../public/data/${f}`, import.meta.url), 'utf8'));
 const game: Game = read('game.json');
 const dex = new Map(game.species.map(s => [s.id, s]));
-const sim = createSimulator(game);
+const sim = createSimulator(game, kernelModule());
 const groudon: Conditions = { bossId: 73831, stage: 6, phase: 'day', weather: 'zone' };
 const run: Runner = async (teams, trials, from, onDone) => teams.map((team, i) => {
   const stats = sim.run(team, groudon, from, trials, false);
@@ -91,9 +92,10 @@ test('ajustar el equipo mejora la tasa y respeta las naturalezas fijadas', async
 });
 
 test('en un equipo que ya gana mucho, los ajustes no se descartan por taparse unos a otros', async t => {
-  const best = (read('best-teams.json') as { teams: BestTeam[] }).teams.find(x => x.bossId === 73831)!;
+  // El antiguo campeón contra Groudon primal, en neutra: cerca del 90 %.
+  const best = [382, 226, 272, 279, 131, 70801].map(id => newMember(id));
   const budget = { first: 40, second: 80, keep: 2, decide: 400, final: 400 };
-  const r = await searchNatures({ team: bestTeamMembers(best), locked: [2, 3, 4, 5], run, budget });
+  const r = await searchNatures({ team: best, locked: [2, 3, 4, 5], run, budget });
   t.diagnostic(`${rate(r.base.wins / 400)} a ${rate(r.run.wins / 400)}: ${r.rows.map(x => x.status).join(', ')}`);
   assert.ok(r.rows.some(x => x.after));
   assert.ok(pairedDiff(r.base.winBits, r.run.winBits).low > 0);

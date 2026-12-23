@@ -13,15 +13,20 @@ import { modifiers, PHASE, PHASE_HOURS, REGION, STAGE, WEATHER, WEATHER_OPTIONS 
 import { Method } from './ui/Method.tsx';
 import { BossPicker, MonPicker } from './ui/Pickers.tsx';
 import { PosterDialog } from './ui/PosterDialog.tsx';
-import { Breakdown, ResultPanel, type Outcome } from './ui/Result.tsx';
+import { Breakdown, DEFAULT_TRIALS, ResultPanel, type Outcome } from './ui/Result.tsx';
 import { MemberEditor, Team } from './ui/Team.tsx';
 
 interface Data { game: Game; meta: Meta; best: BestTeam[]; dex: Dex }
-const DEFAULT_QUERY = 'jefe=73831&equipo=382,226,272,279,131,70801';
+const DEFAULT_BOSS = 73831;
+/** La versión que sirve el juego ahora mismo. Si no se puede leer, no se dice nada. */
+const liveBuild = () => fetch('https://pokecatch-online.app/boot.js')
+  .then(async res => (res.ok ? /window\.BUILD="([0-9a-f]+)"/.exec(await res.text())?.[1] ?? null : null)).catch(() => null);
+/** Un equipo publicado, en las condiciones en las que se buscó. */
+const bestState = (t: BestTeam): AppState => ({
+  conditions: { bossId: t.bossId, stage: 6, phase: 'day', weather: 'zone' }, team: bestTeamMembers(t),
+});
 const EXAMPLES = [
-  { name: 'Campeón contra Groudon primal', query: DEFAULT_QUERY },
   { name: 'Sin Mega y con Kyogre sin shiny', query: 'jefe=73831&equipo=382.n,80,226,272,593,365' },
-  { name: 'Mega Gardevoir contra Mega Latias', query: 'jefe=73801&equipo=72821,589,483,97,416,437' },
 ];
 const json = async (file: string) => {
   const res = await fetch(`${import.meta.env.BASE_URL}data/${file}`);
@@ -60,8 +65,10 @@ function App({ game, meta, best, dex }: Data) {
   const sim = useMemo(() => createSimulator(game), [game]);
   const pool = useMemo(() => new SimPool(game), [game]);
   const [route, setRoute] = useState<Route>(() => readHash().route);
+  const champion = bestState(best.find(t => t.bossId === DEFAULT_BOSS)!);
   const [state, setState] = useState<AppState>(() =>
-    decodeState(readHash().query, game, WEATHER_OPTIONS) ?? decodeState(store.get('pcc.last', DEFAULT_QUERY), game, WEATHER_OPTIONS) ?? decodeState(DEFAULT_QUERY, game, WEATHER_OPTIONS)!);
+    decodeState(readHash().query, game, WEATHER_OPTIONS) ?? decodeState(store.get('pcc.last', ''), game, WEATHER_OPTIONS) ?? champion);
+  const examples = [{ name: 'El mejor contra Groudon primal', query: encodeState(champion, game) }, ...EXAMPLES];
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [reference, setReference] = useState<Outcome | null>(null);
   const [live, setLive] = useState<RunStats | null>(null);
@@ -137,7 +144,7 @@ function App({ game, meta, best, dex }: Data) {
   useEffect(() => {
     if (booted.current || route !== 'simular') return;
     booted.current = true;
-    if (!issues.length) void simulate(state, 2000);
+    if (!issues.length) void simulate(state, DEFAULT_TRIALS);
   }, [route, issues, state, simulate]);
 
   const setConditions = (patch: Partial<Conditions>) => setState(s => ({ ...s, conditions: { ...s.conditions, ...patch } }));
@@ -155,13 +162,11 @@ function App({ game, meta, best, dex }: Data) {
     } catch { prompt('Copia el enlace:', link); }
   };
   const loadBest = async (t: BestTeam, then: 'load' | 'poster' | 'natures') => {
-    const next: AppState = {
-      conditions: { bossId: t.bossId, stage: 6, phase: 'day', weather: 'zone' }, team: bestTeamMembers(t),
-    };
+    const next = bestState(t);
     booted.current = true;
     setState(next);
     location.hash = `#/?${encodeState(next, game)}`;
-    const done = await simulate(next, then === 'poster' ? 10000 : 2000);
+    const done = await simulate(next, DEFAULT_TRIALS);
     if (done && then === 'poster') setDialog('poster');
     if (done && then === 'natures') setNatureRequest(n => n + 1);
   };
@@ -169,7 +174,7 @@ function App({ game, meta, best, dex }: Data) {
     const target = { conditions, team: next };
     if (outcome && !stale && !reference) setReference(outcome);
     setState(target);
-    void simulate(target, 2000);
+    void simulate(target, DEFAULT_TRIALS);
   };
   const saveTeams = (list: SavedTeam[]) => { setSaved(list); store.set('pcc.teams', list); };
   const toggleTheme = () => {
@@ -178,6 +183,8 @@ function App({ game, meta, best, dex }: Data) {
     try { localStorage.setItem('pcc.theme', next); } catch { /* da igual */ }
     setTheme(next);
   };
+  const [outdated, setOutdated] = useState(false);
+  useEffect(() => { void liveBuild().then(build => setOutdated(!!build && build !== meta.gameBuild)); }, [meta]);
   const posterInput = useMemo(() => outcome && ({
     game, meta, boss: dex.get(outcome.conditions.bossId)!, bossHp: sim.bossSheet(outcome.conditions).hp, weather: sim.bossSheet(outcome.conditions).weather,
     place: game.bosses.find(b => b.id === outcome.conditions.bossId)!.place, isMega: game.bosses.find(b => b.id === outcome.conditions.bossId)!.set === 'mega',
@@ -200,6 +207,7 @@ function App({ game, meta, best, dex }: Data) {
         <button type="button" className="btn-quiet theme" onClick={toggleTheme}>{theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}</button>
       </header>
 
+      {outdated && <p className="notice" role="status">El juego se ha actualizado después de {meta.gameVersion}, la última versión que hemos revisado. Si ha cambiado algo del combate, estas cifras pueden no cuadrar.</p>}
       {route === 'equipos' && <BestTeams game={game} dex={dex} teams={best} onLoad={loadBest} />}
       {route === 'metodo' && <Method meta={meta} />}
       {route === 'simular' && (
@@ -298,14 +306,14 @@ function App({ game, meta, best, dex }: Data) {
       )}
       {dialog === 'library' && (
         <Library
-          saved={saved} current={key} examples={EXAMPLES} dex={dex} onClose={() => setDialog(null)}
+          saved={saved} current={key} examples={examples} dex={dex} onClose={() => setDialog(null)}
           describe={q => { const s = decodeState(q, game, WEATHER_OPTIONS); return s && { boss: dex.get(s.conditions.bossId)!.name, team: s.team }; }}
           onSave={name => saveTeams([{ name, query: key, savedAt: new Date().toISOString() }, ...saved])}
           onLoad={q => {
             const s = decodeState(q, game, WEATHER_OPTIONS)!;
             setState(s);
             setDialog(null);
-            if (!teamIssues(s.team, s.conditions.bossId, dex).length) void simulate(s, 2000);
+            if (!teamIssues(s.team, s.conditions.bossId, dex).length) void simulate(s, DEFAULT_TRIALS);
           }}
           onDelete={i => saveTeams(saved.filter((_, k) => k !== i))}
         />

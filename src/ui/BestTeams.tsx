@@ -14,7 +14,8 @@ export function BestTeams({ game, dex, teams, onLoad }: {
   const [filter, setFilter] = useState<'all' | 'mega' | 'elite'>('all');
   const [query, setQuery] = useState('');
   const [order, setOrder] = useState<'hard' | 'dex'>('hard');
-  const final = teams.filter(t => t.status === 'definitiva').length;
+  const tried = teams.reduce((a, t) => a + (t.search?.candidates ?? 0), 0);
+  const sure = teams.filter(t => t.search && t.search.wins / t.search.trials > 0.999).length;
   const shown = teams
     .map(t => ({ t, boss: game.bosses.find(b => b.id === t.bossId)!, s: dex.get(t.bossId)!, p: t.measured!.wins / t.measured!.trials }))
     .filter(r => filter === 'all' || r.boss.set === filter)
@@ -25,10 +26,13 @@ export function BestTeams({ game, dex, teams, onLoad }: {
       <header className="page-head">
         <h1>Mejores equipos</h1>
         <p>
-          El mejor equipo que hemos encontrado para cada uno de los {teams.length} jefes, todos shiny +10 % y de rango 5. La auditoría definitiva está hecha
-          en {final}, con 300.000 combates por finalista. El resto son provisionales: la búsqueda fue más corta y puede haber uno mejor.
+          El mejor equipo que ha encontrado la calculadora para cada uno de los {teams.length} jefes, con la naturaleza de cada Pokémon incluida.
+          Todos van shiny +10 % y de rango 5. En total ha probado {num(tried / 1e6, 1)} millones de equipos.
         </p>
-        <p>Se buscaron y midieron con naturaleza neutra: la fuente no indica ninguna. Con «Naturalezas» cargas el equipo y la calculadora busca cuáles le van mejor.</p>
+        <p>
+          {sure} de {teams.length} ganan más del 99,9 %: ahí ya no queda margen que buscar. En los demás no se puede asegurar que no exista otro mejor,
+          porque son demasiadas combinaciones para probarlas todas.
+        </p>
       </header>
       <div className="best-tools">
         <input className="search" type="search" placeholder="Jefe, zona o Pokémon del equipo" aria-label="Buscar" value={query} onChange={e => setQuery(e.target.value)} />
@@ -55,12 +59,11 @@ export function BestTeams({ game, dex, teams, onLoad }: {
               <TeamStrip team={bestTeamMembers(t)} dex={dex} />
               <div className="best-rate">
                 <b>{rate(p)}</b>
-                <small>{p === 1 ? `${num(m.rounds, 1)} rondas` : `${rate(ci.low)} a ${rate(ci.high)}`}</small>
+                <small>{rate(ci.low)} a {rate(ci.high)}</small>
               </div>
               <div className="best-source">
-                <span className={`badge badge-${t.status}`}>{t.status === 'definitiva' ? 'Auditoría definitiva' : 'Provisional'}</span>
-                <small>Publicado: {rate(t.published.rate)} en {num(t.published.trials)}</small>
-                <small>{t.natures?.some(Boolean) ? 'Con naturalezas publicadas' : 'Naturaleza neutra (sin especificar)'}</small>
+                {t.search && <small>{num(m.rounds, 1)} rondas de media</small>}
+                {t.search && <small>{num(t.search.candidates)} equipos probados</small>}
               </div>
               <div className="best-actions">
                 <button type="button" className="btn" onClick={() => onLoad(t, 'load')} aria-label={`Cargar el equipo contra ${s.name}`}>Cargar</button>
@@ -72,8 +75,7 @@ export function BestTeams({ game, dex, teams, onLoad }: {
         })}
       </ul>
       <p className="hint">
-        La cifra grande está medida con el motor de esta calculadora (10.000 combates por equipo), la misma que verás al cargarlo. «Publicado» es la de la campaña
-        original, hecha con una versión del motor a la que le faltaba una regla de precisión del juego.
+        La cifra grande son 10.000 combates, los mismos que verás al cargar el equipo y simular 10.000. Los equipos se eligieron con otras tiradas para no premiar la suerte.
       </p>
     </main>
   );

@@ -41,28 +41,25 @@ const noOverflow = async (page: Page, name: string) => {
   const wide = await page.evaluate(() => document.documentElement.scrollWidth);
   assert.ok(wide <= page.viewportSize()!.width, `desborde horizontal: ${name}, ${wide} px`);
 };
+/** Un equipo bueno sin naturalezas: tiene margen de mejora, así que sirve para probar las búsquedas. */
+const UNTUNED = '#/?jefe=73831&equipo=382,226,272,279,131,70801';
 const step = (text: string) => console.log('✔', text);
 
 async function desktop() {
-  const page = await open('', { viewport: { width: 1360, height: 900 }, colorScheme: 'light', acceptDownloads: true });
+  const page = await open(UNTUNED, { viewport: { width: 1360, height: 900 }, colorScheme: 'light', acceptDownloads: true });
   await settled(page);
   const champion = await rateOf(page);
-  assert.ok(Math.abs(champion - 90.4) < 3, `campeón ${champion}`);
+  assert.ok(champion > 88, `equipo de prueba ${champion}`);
   await shot(page, 'escritorio');
-  step(`campeón con 2.000 tiradas: ${champion} %`);
+  step(`equipo de prueba con 10.000 tiradas: ${champion} %`);
 
   await page.getByRole('button', { name: 'Usar este equipo como referencia' }).click();
   await page.getByRole('button', { name: 'Kyogre shiny' }).click();
   assert.ok(await page.getByText('Has cambiado algo').isVisible());
-  await page.getByRole('button', { name: 'Simular 2.000' }).click();
+  await page.getByRole('button', { name: 'Simular 10.000' }).click();
   await page.waitForSelector('.verdict', { timeout: 60_000 });
   assert.match(await page.locator('.verdict').innerText(), /La referencia gana más/);
   step('comparación emparejada');
-
-  await page.getByRole('button', { name: '10.000', exact: true }).click();
-  await page.getByRole('button', { name: 'Cancelar' }).click();
-  await page.waitForSelector('.result[aria-busy=false]');
-  step('cancelar');
 
   await page.getByRole('button', { name: 'Mis equipos' }).click();
   await page.getByLabel('Nombre del equipo').fill('Prueba');
@@ -72,8 +69,8 @@ async function desktop() {
   await page.getByRole('button', { name: 'Cargar Sin Mega y con Kyogre sin shiny' }).click();
   await settled(page);
   const base = await rateOf(page);
-  assert.ok(Math.abs(base - 6.05) < 2.5, `sin Mega ${base}`);
-  step(`sin Mega con 2.000 tiradas: ${base} %`);
+  assert.ok(Math.abs(base - 6.05) < 1, `sin Mega ${base}`);
+  step(`sin Mega con 10.000 tiradas: ${base} %`);
 
   await page.getByLabel('Sustituir a').selectOption({ label: 'Jellicent' });
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
@@ -125,7 +122,7 @@ async function desktop() {
 async function editing() {
   const page = await open('#/?jefe=717&equipo=0,0,0,0,0,0', { viewport: { width: 1360, height: 900 }, colorScheme: 'dark' });
   assert.ok(await page.getByText('Faltan 6 Pokémon.').isVisible());
-  assert.ok(await page.getByRole('button', { name: 'Simular 2.000' }).isDisabled());
+  assert.ok(await page.getByRole('button', { name: 'Simular 10.000' }).isDisabled());
   for (const name of ['kyurem blanco', 'magnezone', 'rampardos', 'muk', 'mega ampharos', '618']) {
     await page.getByRole('button', { name: 'Añadir Pokémon' }).first().click();
     await page.keyboard.type(name);
@@ -139,7 +136,7 @@ async function editing() {
   await page.keyboard.type('gengar');
   assert.ok(await page.getByRole('button', { name: /Mega Gengar.*Ya llevas Mega/ }).isDisabled());
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Simular 2.000' }).click();
+  await page.getByRole('button', { name: 'Simular 10.000' }).click();
   await settled(page);
   step(`equipo montado con teclado: ${await rateOf(page)} %`);
   await page.getByRole('button', { name: /^Ajustar Magnezone/ }).click();
@@ -176,12 +173,12 @@ async function library() {
 }
 
 async function natures() {
-  const page = await open('#/equipos', { viewport: { width: 1360, height: 900 }, colorScheme: 'light' });
-  assert.equal(await page.getByText('Naturaleza neutra (sin especificar)').count(), 60);
-  await page.getByRole('button', { name: 'Buscar naturalezas contra Groudon primal' }).click();
+  const page = await open(UNTUNED, { viewport: { width: 1360, height: 900 }, colorScheme: 'light' });
+  await settled(page);
+  await page.getByRole('button', { name: 'Buscar naturalezas' }).click();
   const began = Date.now();
   await page.waitForSelector('.nature-list li', { timeout: 180_000 });
-  step(`naturalezas desde Mejores equipos en ${Math.round((Date.now() - began) / 1000)} s`);
+  step(`naturalezas en ${Math.round((Date.now() - began) / 1000)} s`);
   const before = await rateOf(page);
   const promised = await page.locator('.nature-total b').innerText();
   await page.locator('.panel', { has: page.locator('.nature-list') }).screenshot({ path: path.join(OUT, 'naturalezas.png') });
@@ -234,7 +231,7 @@ async function natures() {
 async function advice() {
   const page = await open('#/?jefe=73831&equipo=382.n,80,226,272,593,365', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await page.waitForSelector('.slot-main');
-  const run = page.getByRole('button', { name: 'Simular 2.000' });
+  const run = page.getByRole('button', { name: 'Simular 10.000' });
   if (await run.isVisible()) await run.click();
   await settled(page);
   const began = Date.now();
@@ -248,6 +245,67 @@ async function advice() {
   await page.locator('.panel', { has: page.locator('.advice') }).screenshot({ path: path.join(OUT, 'recomendacion.png') });
   step(`recomendación en ${Math.round((Date.now() - began) / 1000)} s: ${text}`);
   await page.context().close();
+}
+
+/** En un equipo publicado, los botones no pueden encontrar nada mejor. `npm run data:check-best` lo mira en los 60. */
+async function published() {
+  const page = await open('#/equipos', { viewport: { width: 1360, height: 900 }, colorScheme: 'light' });
+  const names = (await page.locator('.best-list h2').allInnerTexts()).slice(0, 4);
+  for (const name of names) {
+    await page.goto(`${URL_}#/equipos`);
+    const row = page.locator('.best-list > li', { has: page.getByRole('heading', { name, exact: true }) });
+    const listed = await row.locator('.best-rate b').innerText();
+    await row.getByRole('button', { name: `Buscar naturalezas contra ${name}`, exact: true }).click();
+    await page.waitForSelector('.nature-total', { timeout: 180_000 });
+    assert.equal(await page.locator('.big-rate').innerText(), listed);
+    assert.match(await page.locator('.nature-total').innerText(), /Ninguna naturaleza mejora este equipo con claridad/, name);
+    const began = Date.now();
+    await page.getByRole('button', { name: 'Recomiéndame un cambio' }).click();
+    await page.waitForSelector('.advice', { timeout: 240_000 });
+    assert.match(await page.locator('.advice').innerText(), /Ningún cambio de los probados mejora tu equipo con claridad/, name);
+    step(`${name}, ${listed}: ningún cambio lo mejora (${Math.round((Date.now() - began) / 1000)} s)`);
+  }
+  await shot(page, 'sin-mejora');
+  await page.context().close();
+}
+
+/** Avisa si el juego va por delante de los datos, y calla si no. */
+async function version() {
+  const { gameBuild } = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../public/data/meta.json'), 'utf8'));
+  for (const [build, shown] of [[gameBuild, 0], ['abc123def0', 1]] as const) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    await page.route('**/boot.js', route => route.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: `window.BUILD="${build}"` }));
+    const read = page.waitForResponse('**/boot.js');
+    await page.goto(URL_ + UNTUNED);
+    await read;
+    await settled(page);
+    assert.equal(await page.locator('.notice').count(), shown, build);
+    if (shown) { await noOverflow(page, 'aviso'); await shot(page, 'aviso', false); }
+    await ctx.close();
+  }
+  step('aviso de versión nueva del juego');
+}
+
+/** Sin WebAssembly se juega con el motor en JS: tarda más y da la misma cifra. */
+async function fallback() {
+  const size = { viewport: { width: 1360, height: 900 } };
+  const fast = await open(UNTUNED, size);
+  await settled(fast);
+  const want = await fast.locator('.key-win').innerText() + await fast.locator('.big-rate').innerText();
+  await fast.context().close();
+  const ctx = await browser.newContext(size);
+  const page = await ctx.newPage();
+  await page.route('**/*.wasm', route => route.fulfill({ status: 200, contentType: 'application/wasm', body: 'nada' }));
+  await page.goto(URL_ + UNTUNED);
+  await settled(page);
+  assert.equal(await page.locator('.key-win').innerText() + await page.locator('.big-rate').innerText(), want);
+  step('sin el núcleo rápido sale la misma cifra');
+  await page.getByRole('button', { name: '100.000', exact: true }).click();
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await page.waitForSelector('.result[aria-busy=false]');
+  step('cancelar');
+  await ctx.close();
 }
 
 async function mobile() {
@@ -272,7 +330,7 @@ async function mobile() {
 let failed = false;
 try {
   // ONLY=natures,mobile corre solo esos recorridos.
-  const all = { desktop, editing, library, natures, advice, mobile };
+  const all = { desktop, editing, library, natures, advice, published, fallback, version, mobile };
   const only = process.env.ONLY?.split(',');
   await Promise.all(Object.entries(all).filter(([name]) => !only || only.includes(name)).map(([, run]) => run()));
   assert.deepEqual(problems, [], 'consola con avisos o errores');

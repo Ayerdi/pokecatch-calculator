@@ -9,12 +9,17 @@ export type Runner = (teams: Member[][], trials: number, from: number, onDone: (
 export type OnProgress = (value: number, text: string) => void;
 export type Gain = ReturnType<typeof pairedDiff>;
 
-// Cada ronda usa semillas propias para no premiar la suerte. La final usa las de «Simular 2.000».
+// Cada ronda usa semillas propias para no premiar la suerte. La final usa las de «Simular 10.000».
 const SEEDS = { screen: 1_000_000, confirm: 2_000_000, refine: 3_000_000, decide: 4_000_000, shortlist: 5_000_000, final: 0 };
 export const SWAP_BUDGET = {
-  screen: 10, plainScreen: 16, confirm: 100, plainConfirm: 200, refine: 100, shortlist: 400, shortlisted: 6, decide: 1000, final: 2000, confirmed: 32, plainConfirmed: 48, finalists: 8,
+  screen: 24, plainScreen: 40, confirm: 200, plainConfirm: 800, refine: 200, shortlist: 1000, shortlisted: 6, decide: 3000, final: 10000, confirmed: 48, plainConfirmed: 64, finalists: 8,
 };
-export const NATURE_BUDGET = { first: 200, second: 500, keep: 5, decide: 2000, final: 2000 };
+export const NATURE_BUDGET = { first: 500, second: 2000, keep: 5, decide: 10000, final: 10000 };
+/**
+ * Diferencia entre dos equipos con el listón que se pide para recomendar un cambio: 3 errores típicos. Con el 95 %
+ * habitual, eligiendo entre tantas opciones, de vez en cuando la suerte se colaría como mejora.
+ */
+export const clearDiff = (a: RunStats, b: RunStats) => pairedDiff(a.winBits, b.winBits, 3);
 
 const score = (r: RunStats) => (r.wins + r.damage) / r.trials - (r.rounds / r.trials) * 5e-4;
 const withNature = (team: Member[], slot: number, nature: Nature | null) =>
@@ -132,16 +137,20 @@ export async function searchNatures({ team, locked = [], run, onProgress = () =>
   // todos sí. Con una mejora clara del conjunto solo se quita el ajuste que resta.
   const tuned = current;
   const [original, whole, ...without] = await round([team, tuned, ...slots.map(i => withNature(tuned, i, team[i].nature))], budget.decide, SEEDS.decide, 'Comprobando cada cambio');
-  const clear = pairedDiff(original.winBits, whole.winBits).low > 0;
+  const clear = clearDiff(original, whole).low > 0;
   const rows: NatureRow[] = team.map((m, slot) => {
     const before = m.nature;
     if (locked.includes(slot)) return { slot, before, after: before, status: 'locked', gain: null };
     if (sameNature(tuned[slot].nature, before)) return { slot, before, after: before, status: 'same', gain: null };
-    const gain = pairedDiff(without[slots.indexOf(slot)].winBits, whole.winBits);
+    const gain = clearDiff(without[slots.indexOf(slot)], whole);
     const status = gain.low > 0 ? 'better' : clear && gain.high >= 0 ? 'together' : 'unclear';
     if (status === 'unclear') current = withNature(current, slot, before);
     return { slot, before, after: current[slot].nature, status, gain };
   });
   const [base, final] = await round([team, current], budget.final, SEEDS.final, 'Midiendo el equipo final');
+  // La última palabra la tienen tiradas que no han servido para elegir.
+  if (clearDiff(base, final).low <= 0) {
+    return { team, base, run: base, rows: rows.map(r => (r.status === 'locked' || r.status === 'same' ? r : { ...r, after: r.before, status: 'unclear' })) };
+  }
   return { team: current, base, run: final, rows };
 }

@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { Dex } from '../core/legality.ts';
 import { sameNature } from '../core/natures.ts';
 import { isAbort, type SimPool } from '../core/pool.ts';
-import { NATURE_BUDGET, searchNatures, searchSwaps, SWAP_BUDGET, type NatureRow, type OnProgress, type Runner, type SwapResult } from '../core/search.ts';
+import { clearDiff, NATURE_BUDGET, searchNatures, searchSwaps, SWAP_BUDGET, type NatureRow, type OnProgress, type Runner, type SwapResult } from '../core/search.ts';
 import type { Simulator } from '../core/simulator.ts';
-import { num, pairedDiff, pp, rate } from '../core/stats.ts';
+import { num, pp, rate } from '../core/stats.ts';
 import { legalSwaps } from '../core/swaps.ts';
 import type { Conditions, Member, RunStats, Slot } from '../core/types.ts';
 import { Art } from './art.tsx';
@@ -88,7 +88,7 @@ export function Swaps({ team, conditions, stateKey, dex, sim, pool, blocked, req
     void go(-1);
   }, [request, blocked]);
   const top = current?.rows[0];
-  const topDiff = current && top && pairedDiff(current.base.winBits, top.run.winBits);
+  const topDiff = current && top && clearDiff(current.base, top.run);
   const neutral = current?.team.filter(m => !m.nature).map(m => dex.get(m.id)!.name) ?? [];
   return (
     <section className="panel" aria-labelledby="swaps-title" ref={section}>
@@ -126,7 +126,7 @@ export function Swaps({ team, conditions, stateKey, dex, sim, pool, blocked, req
           <ol className="swap-list">
             {current.rows.map(({ swap, run, nature, gain }) => {
               const out = dex.get(current.team[swap.slot].id)!;
-              const diff = pairedDiff(current.base.winBits, run.winBits);
+              const diff = clearDiff(current.base, run);
               const tone = diff.low > 0 ? 'good' : diff.high < 0 ? 'bad' : 'even';
               return (
                 <li key={`${swap.slot}-${swap.species.id}`}>
@@ -191,7 +191,7 @@ export function NatureSearch({ team, conditions, stateKey, dex, pool, blocked, r
 
   const current = found?.key === stateKey ? found : null;
   const r = current?.result;
-  const diff = r && pairedDiff(r.base.winBits, r.run.winBits);
+  const diff = r && clearDiff(r.base, r.run);
   const changed = r?.rows.some(x => !sameNature(x.before, x.after));
   return (
     <section className="panel" aria-labelledby="natures-title" ref={section}>

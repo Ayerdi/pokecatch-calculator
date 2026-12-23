@@ -7,10 +7,10 @@ export function Method({ meta }: { meta: Meta }) {
     <main className="page prose" id="main">
       <header className="page-head"><h1>Cómo se calcula</h1></header>
       <h2>De dónde sale el porcentaje</h2>
-      <p>Cada simulación juega el combate entero, turno a turno, con las reglas del juego: seis contra uno, velocidad, precisión, críticos, estados, clima, furia del jefe y su estallido. Se repite 200, 2.000 o 10.000 veces y se cuentan las victorias. Todo pasa en tu navegador.</p>
+      <p>Cada simulación juega el combate entero, turno a turno, con las reglas del juego: seis contra uno, velocidad, precisión, críticos, estados, clima, furia del jefe y su estallido. Se repite 1.000, 10.000 o 100.000 veces y se cuentan las victorias. Todo pasa en tu navegador.</p>
       <p>La tirada número 1 usa siempre los mismos dados, y la 2 los suyos. Por eso el mismo equipo te da la misma cifra cada vez, y dos equipos distintos se pueden comparar en igualdad de condiciones.</p>
       <h2>Cuánto fiarse</h2>
-      <p>El intervalo (IC95 de Wilson) dice cuánto puede bailar la cifra por azar. Con 200 combates son varios puntos; con 10.000, menos de uno. Si dos equipos están más cerca que eso, usa la comparación, que es más precisa.</p>
+      <p>El intervalo (IC95 de Wilson) dice cuánto puede bailar la cifra por azar. Con 1.000 combates son un par de puntos; con 10.000, menos de uno. Si dos equipos están más cerca que eso, usa la comparación, que es más precisa.</p>
       <p>El intervalo solo cubre el azar. Si el juego cambia una regla o el motor no la tiene bien copiada, la cifra se desvía igual.</p>
       <h2>Con qué se ha contrastado</h2>
       <table className="plain">
@@ -20,11 +20,15 @@ export function Method({ meta }: { meta: Meta }) {
           <tr><th scope="row">Kyogre, Mantine, Ludicolo, Pelipper, Lapras y Mega Slowbro</th><td>90,40 % en 300.000 con el Lab</td><td>90,30 % en 100.000</td></tr>
         </tbody>
       </table>
+      <p>El motor está escrito en JavaScript a partir de las reglas del juego. Para ir más rápido, los combates de seis se juegan con una copia en Rust compilada a WebAssembly, unas 30 veces más rápida. Las dos dan el mismo resultado combate a combate: se comprueba en cada cambio con miles de peleas al azar contra los 60 jefes. Si tu navegador no puede con la rápida, usa la otra.</p>
       <h2>Naturalezas</h2>
       <p>Una naturaleza sube una estadística un 20 % y baja otra distinta un 20 %. Los PS no cambian. Hay 20, más la neutra. Entran en el combate desde el primer turno: cambian el daño, el aguante y quién pega antes.</p>
-      <p>«Qué cambio te ayuda más» busca también la naturaleza del que entra. Empieza con las que tienen más sentido para ese Pokémon contra ese jefe y prueba las 20 en los ocho finalistas. Solo te recomienda una si gana a la neutra con claridad en mil combates nuevos. Los otros cinco pelean con la que les hayas puesto.</p>
+      <p>«Qué cambio te ayuda más» busca también la naturaleza del que entra. Empieza con las que tienen más sentido para ese Pokémon contra ese jefe y prueba las 20 en los ocho finalistas. Solo te recomienda una si gana a la neutra con claridad en 3.000 combates nuevos. Los otros cinco pelean con la que les hayas puesto.</p>
       <p>«Qué naturaleza le va a cada uno» ajusta el equipo entero, Pokémon a Pokémon y en dos vueltas. No prueba todas las combinaciones, que son 85 millones, así que puede haber otra igual de buena o algo mejor.</p>
-      <p>Los equipos de «Mejores equipos» no traen naturaleza en la fuente. Se cargan en neutra y sus cifras son con neutra.</p>
+      <h2>Mejores equipos</h2>
+      <p>Para cada jefe, la búsqueda parte del mejor equipo conocido y prueba todos los cambios de un Pokémon, las 20 naturalezas de cada miembro, el orden y miles de cambios de dos en dos. Al que entra le prueba también las 20 naturalezas. Se queda con el mejor y repite hasta que nada mejora con claridad. Luego vuelve a empezar desde equipos muy distintos, por si había otro camino.</p>
+      <p>Antes de publicarlos, se pulsan los botones de «Recomiéndame un cambio» y «Buscar naturalezas» en los 60. Si alguno propone algo mejor, ese equipo vuelve a la búsqueda.</p>
+      <p>No es una demostración de que no exista otro mejor. Donde el equipo gana casi el 100 % da igual, porque no queda margen. En los jefes donde no llega, puede haber alguno que se haya escapado.</p>
       <h2>Qué se da por hecho</h2>
       <ul>
         <li>Nivel 100 para todos y rango 5 si no lo cambias.</li>

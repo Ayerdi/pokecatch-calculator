@@ -1,3 +1,4 @@
+import kernelUrl from '../engine/kernel.wasm?url';
 import { emptyRun, mergeRun } from './stats.ts';
 import type { Conditions, Game, Member, RunStats } from './types.ts';
 
@@ -6,6 +7,9 @@ interface Job extends Task { id: number; resolve: (s: RunStats) => void; reject:
 
 export const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
 const aborted = () => new DOMException('Cancelado', 'AbortError');
+
+/** El núcleo rápido. Si el navegador no puede con él, se juega con el motor en JS: tarda más y da lo mismo. */
+const loadKernel = () => fetch(kernelUrl).then(async res => (res.ok ? WebAssembly.compile(await res.arrayBuffer()) : null)).catch(() => null);
 
 /** Reparte tramos cortos entre varios Web Workers. Cancelar solo descarta lo que está en cola. */
 export class SimPool {
@@ -17,9 +21,9 @@ export class SimPool {
 
   constructor(game: Game) {
     this.size = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+    const kernel = loadKernel();
     for (let i = 0; i < this.size; i++) {
       const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-      worker.postMessage({ type: 'init', game });
       worker.onmessage = ({ data }) => {
         const job = this.active.get(worker);
         this.active.delete(worker);
@@ -31,7 +35,11 @@ export class SimPool {
         this.active.get(worker)?.reject(new Error(event.message || 'El motor no ha podido arrancar'));
         this.active.delete(worker);
       };
-      this.idle.push(worker);
+      void kernel.then(module => {
+        worker.postMessage({ type: 'init', game, kernel: module });
+        this.idle.push(worker);
+        this.pump();
+      });
     }
   }
   private pump() {
@@ -54,7 +62,7 @@ export class SimPool {
   async runTeams(teams: Member[][], conditions: Conditions, trials: number, {
     from = 0, detail = false, signal, onProgress,
   }: { from?: number; detail?: boolean; signal?: AbortSignal; onProgress?: (done: number, total: number, partial: RunStats[]) => void } = {}): Promise<RunStats[]> {
-    const chunk = 100;
+    const chunk = 500;
     const total = teams.length * trials;
     const results = teams.map(team => emptyRun(trials, detail ? team.length : 0));
     let done = 0;

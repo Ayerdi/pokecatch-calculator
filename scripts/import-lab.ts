@@ -103,22 +103,16 @@ const slim = {
   typeChart: game.typeChart, underground: { rankStat: game.underground.rankStat ?? 1 }, moves, species, bosses,
 };
 
-const previous: Map<string, any> = new Map();
-try {
-  const old = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/best-teams.json'), 'utf8'));
-  if (old.engineSha256 === hash.copy().digest('hex')) for (const t of old.teams) previous.set(`${t.bossId}:${t.team}`, t.measured);
-} catch { /* primera importación */ }
+// Los equipos buscados aquí se conservan. Si cambia el motor o los datos hay que volver a medirlos y buscar otra vez.
 const sha = hash.digest('hex');
+const dataFile = (f: string) => path.join(ROOT, 'public/data', f);
+const old = fs.existsSync(dataFile('best-teams.json')) ? JSON.parse(fs.readFileSync(dataFile('best-teams.json'), 'utf8')) : null;
+const same = old?.engineSha256 === sha && fs.existsSync(dataFile('game.json')) && fs.readFileSync(dataFile('game.json'), 'utf8') === JSON.stringify(slim);
 const teams = best.bosses.map((entry: any) => {
-  const final = audited.bosses.find((b: any) => b.bossId === entry.bossId && b.confirmed);
-  const source = final ?? entry;
-  return {
-    bossId: entry.bossId, team: source.teamIds, status: final ? 'definitiva' : 'provisional',
-    published: { rate: source.metrics.winRate, trials: source.metrics.trials, auditedAt: final?.auditedAt ?? null },
-    measured: previous.get(`${entry.bossId}:${source.teamIds}`) ?? null,
-    ...(source.natures ? { natures: source.natures } : {}),
-    runnerUp: source.validation?.runnerUp?.teamIds ?? null,
-  };
+  const kept = old?.teams.find((t: any) => t.bossId === entry.bossId && t.search);
+  if (kept) return same ? kept : { ...kept, measured: null };
+  const source = audited.bosses.find((b: any) => b.bossId === entry.bossId && b.confirmed) ?? entry;
+  return { bossId: entry.bossId, team: source.teamIds, ...(source.natures ? { natures: source.natures } : {}), measured: null, search: null };
 });
 
 fs.mkdirSync(path.join(ROOT, 'public/data'), { recursive: true });

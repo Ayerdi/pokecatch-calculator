@@ -5,7 +5,8 @@ import { Art } from './art.tsx';
 import { Marks, Progress, tally } from './bits.tsx';
 
 export interface Outcome { team: Member[]; conditions: Conditions; run: RunStats; key: string }
-export const TRIALS = [200, 2000, 10000];
+export const DEFAULT_TRIALS = 10000;
+export const TRIALS = [1000, DEFAULT_TRIALS, 100000];
 
 export function ResultPanel({ outcome, live, stale, busy, progress, blocked, error, onRun, onCancel, onPoster, onLink, onAdvice, copied }: {
   outcome: Outcome | null; live: RunStats | null; stale: boolean; busy: boolean; progress: number; blocked: boolean; error: string | null;
@@ -47,8 +48,8 @@ export function ResultPanel({ outcome, live, stale, busy, progress, blocked, err
       ) : (
         <div className="run-buttons" role="group" aria-label="Simular">
           {TRIALS.map(n => (
-            <button key={n} type="button" className={n === 2000 ? 'btn btn-main' : 'btn'} disabled={blocked} onClick={() => onRun(n)}>
-              {n === 2000 ? <>Simular <b>{num(n)}</b></> : num(n)}
+            <button key={n} type="button" className={n === DEFAULT_TRIALS ? 'btn btn-main' : 'btn'} disabled={blocked} onClick={() => onRun(n)}>
+              {n === DEFAULT_TRIALS ? <>Simular <b>{num(n)}</b></> : num(n)}
             </button>
           ))}
         </div>

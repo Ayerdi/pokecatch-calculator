@@ -81,6 +81,7 @@ input[type='checkbox'] { accent-color: var(--accent); width: 1.05rem; height: 1.
 .segmented button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
 .segmented button:focus-visible { outline-offset: -3px; }
 .hint { font-size: 0.875rem; color: var(--soft); max-width: 68ch; }
+.notice { margin: 0; padding: .6rem 1rem; text-align: center; font-size: .9rem; border-bottom: 1px solid currentColor; color: var(--accent); }
 .hint-warn { color: var(--accent); }
 .empty { padding: 1.5rem 0; color: var(--soft); }
 
@@ -282,9 +283,6 @@ thead th { color: var(--soft); font-size: 0.8125rem; vertical-align: bottom; }
 .best-list .strip li { flex: 1 1 0; width: auto; min-width: 0; max-width: 5rem; }
 .best-rate { text-align: right; }
 .best-rate b { font: 500 1.75rem/1.1 var(--serif); }
-.badge { display: inline-block; font-size: 0.875rem; font-weight: 600; }
-.badge-definitiva { color: var(--good); }
-.badge-provisional { color: var(--soft); }
 .best-actions { display: grid; justify-items: center; }
 .prose { max-width: 46rem; }
 .prose h2 { margin: 2.25rem 0 0.75rem; }

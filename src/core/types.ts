@@ -60,10 +60,10 @@ export interface RunStats {
   members: MemberStats[];
 }
 export interface BestTeam {
-  bossId: number; team: number[]; status: 'definitiva' | 'provisional';
-  published: { rate: number; trials: number; auditedAt: string | null };
+  bossId: number; team: number[];
   measured: { wins: number; trials: number; damage: number; rounds: number } | null;
-  runnerUp: number[] | null;
-  /** Solo si la fuente las publica. Sin ellas, el equipo es de naturaleza neutra. */
+  /** Cómo se encontró: tiradas de validación nuevas, equipos probados y puntos de partida. null si viene del Lab sin buscar. */
+  search: { trials: number; wins: number; damage: number; rounds: number; candidates: number; battles: number; starts: number } | null;
+  /** Sin ellas, el equipo es de naturaleza neutra. */
   natures?: (Nature | null)[] | null;
 }

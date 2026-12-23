@@ -55,7 +55,8 @@ test('Wilson y diferencia pareada', () => {
   assert.equal(wilson(0, 200).low, 0);
   const d = pairedDiff(Uint8Array.from([0, 0, 1, 1]), Uint8Array.from([1, 0, 1, 1]));
   assert.equal(d.mean, 0.25);
-  assert.equal(rate(0.99999), '>99,9 %');
+  assert.equal(rate(0.99999), '>99,99 %');
+  assert.equal(rate(0.9998), '99,98 %');
   assert.equal(rate(1), '100 %');
 });
 
@@ -66,5 +67,8 @@ test('los equipos publicados son legales y están medidos con este motor', () =>
   for (const t of teams) {
     assert.deepEqual(teamIssues(team(...t.team), t.bossId, dex), [], String(t.bossId));
     assert.ok(t.measured && t.measured.trials >= 10000, `sin medir: ${t.bossId}`);
+    assert.ok(t.search && t.search.trials >= 20000, `sin buscar: ${t.bossId}`);
+    // La cifra de la web y la de validación usan tiradas distintas: tienen que coincidir salvo el azar.
+    assert.ok(Math.abs(t.measured.wins / t.measured.trials - t.search.wins / t.search.trials) < 0.02, `no cuadra: ${t.bossId}`);
   }
 });

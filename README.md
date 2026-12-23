@@ -10,11 +10,11 @@ Monta un equipo de seis, elige jefe y mira cuántas veces gana. Simula el combat
 
 - **60 jefes:** los 52 de Élite (etapas I a VI ✦) y las 8 incursiones Mega, con sus PS, daño, clima y furia reales.
 - **Equipo a tu medida:** shiny y Shinydex (0 a 20 %) por Pokémon, rango, naturaleza y movimientos vetados. Avisa si el equipo no es legal.
-- **Resultado:** porcentaje de victorias con IC95 de Wilson, daño medio, rondas y lo que aporta cada Pokémon. 200, 2.000 o 10.000 combates, con progreso y cancelación.
+- **Resultado:** porcentaje de victorias con IC95 de Wilson, daño medio, rondas y lo que aporta cada Pokémon. 1.000, 10.000 o 100.000 combates, con progreso y cancelación.
 - **Qué cambio te ayuda más:** prueba todas las sustituciones legales de un Pokémon y te da las ocho mejores, con la naturaleza que mejor le va al que entra. «Recomiéndame un cambio», junto al resultado, mira los seis huecos y te dice a quién quitar, a quién meter y cuánto subes.
 - **Qué naturaleza le va a cada uno:** ajusta las del equipo entero y puede respetar las que ya hayas puesto.
 - **Comparar:** fija un equipo como referencia y mide la diferencia con las mismas tiradas.
-- **Mejores equipos:** el mejor conocido contra cada jefe, marcado como auditoría definitiva o provisional. Desde ahí puedes buscarle naturalezas.
+- **Mejores equipos:** el mejor que ha encontrado la calculadora contra cada jefe, con las naturalezas incluidas.
 - **Compartir:** tarjeta PNG de 1800 × 2250, clara u oscura, y un enlace que lleva dentro el equipo y las condiciones.
 
 ## Cómo calcula
@@ -28,28 +28,48 @@ Contra Groudon primal, de día y con sol:
 | Kyogre sin shiny, Slowbro, Mantine, Ludicolo, Jellicent, Walrein | 6,07 % (3.000 con el código del juego) | 6,10 % |
 | Kyogre, Mantine, Ludicolo, Pelipper, Lapras, Mega Slowbro | 90,40 % (300.000 en el Lab) | 90,30 % |
 
+### Dos motores, el mismo combate
+
+Las reglas están en `src/engine/`, en JavaScript. Los combates de seis se juegan con `native/src/lib.rs`, una copia en Rust compilada a WebAssembly (14 KB) que va unas 30 veces más rápida: unos 37.000 combates por segundo y núcleo frente a 1.200. `src/core/kernel.ts` le prepara las tablas de daño con las reglas de JavaScript, así que tipos, naturalezas o Shinydex no están escritos dos veces.
+
+`test/kernel.test.ts` juega miles de combates al azar contra los 60 jefes con los dos y exige que coincidan en todo: victorias, rondas, daño y reparto por Pokémon. Con `SEED=… TEAMS=…` se amplía. Si el navegador no puede con WebAssembly, la web usa el de JavaScript.
+
+Hay un detalle con los empates de velocidad: el juego los desempata al azar dentro de `sort`, y cada versión del navegador ordena a su manera. El núcleo sigue la de Chromium y Node actuales, y con él todos los navegadores dan la misma cifra.
+
 ### Naturalezas
 
 Cada naturaleza sube una estadística un 20 % y baja otra un 20 %. Son 20, más la neutra, y los PS no cambian. El motor las aplica con su propio `taste`, el mismo que usa el juego.
 
 La búsqueda de cambios va por rondas:
 
-1. 10 combates por candidato con dos naturalezas probables: la que sube el ataque que usa contra ese jefe y la que sube la defensa por la que más recibe. Las dos bajan el ataque que no usa.
-2. 100 combates para los 32 mejores con cinco opciones, neutra incluida.
-3. 100 combates con las 21 opciones en los 8 finalistas, y 400 más para las 6 mejores de cada uno. Las rondas se acumulan.
-4. 1.000 combates nuevos de la elegida contra la neutra. Si el intervalo de la diferencia no queda por encima de cero, se propone la neutra.
-5. 2.000 combates por finalista, con las mismas semillas que el botón «Simular 2.000».
+1. 24 combates por candidato con dos naturalezas probables: la que sube el ataque que usa contra ese jefe y la que sube la defensa por la que más recibe. Las dos bajan el ataque que no usa.
+2. 200 combates para los 48 mejores con cinco opciones, neutra incluida.
+3. 200 combates con las 21 opciones en los 8 finalistas, y 1.000 más para las 6 mejores de cada uno. Las rondas se acumulan.
+4. 3.000 combates nuevos de la elegida contra la neutra. Si el intervalo de la diferencia no queda por encima de cero, se propone la neutra.
+5. 10.000 combates por finalista, con las mismas semillas que el botón «Simular 10.000». Solo se recomienda el cambio si la diferencia pasa de tres errores típicos, para que la suerte no cuele una mejora entre tantos candidatos.
 
-Cada ronda usa semillas propias. Con «Con naturalezas» desmarcado son tres rondas: 16 combates, 200 para los 48 mejores y 2.000 para los 8 finalistas.
+Cada ronda usa semillas propias. Con «Con naturalezas» desmarcado son tres rondas: 40 combates, 800 para los 64 mejores y 10.000 para los 8 finalistas.
 
-La búsqueda para el equipo entero ajusta los miembros por turnos, con 200 combates por naturaleza en la primera vuelta y 500 para las cinco mejores en la segunda. Después compara el equipo ajustado con el original en 2.000 combates nuevos y mide qué pasa al quitar cada ajuste. Si el conjunto gana con claridad, solo se quita el ajuste que resta. Si no, solo quedan los que demuestran su mejora por separado.
+La búsqueda para el equipo entero ajusta los miembros por turnos, con 500 combates por naturaleza en la primera vuelta y 2.000 para las cinco mejores en la segunda. Después compara el equipo ajustado con el original en 10.000 combates nuevos y mide qué pasa al quitar cada ajuste. Si el conjunto gana con claridad, solo se quita el ajuste que resta. Si no, solo quedan los que demuestran su mejora por separado. Al final repite la comparación en otros 10.000, y si no se confirma deja el equipo como estaba.
 
 Lo que no hace:
 
 - La búsqueda de cambios solo ajusta al que entra. Los demás pelean con la naturaleza que tengan, y el resultado dice cuáles van en neutra.
 - No prueba todas las combinaciones del equipo (21⁶, unos 85 millones). Puede quedarse en una buena que no sea la mejor.
 - La primera criba es corta y puede escaparse un cambio parecido a los que salen.
-- Los equipos publicados no traen naturaleza. Se cargan y se miden en neutra.
+
+### Mejores equipos
+
+`npm run data:search` busca un equipo para cada uno de los 60 jefes, siempre shiny +10 %, rango 5, de día y con el clima de la zona:
+
+1. Sale del mejor equipo conocido y prueba todos los cambios legales de un hueco, cada uno con sus dos naturalezas más probables. También las 20 naturalezas de cada miembro y los cambios de orden. Es una eliminatoria: los que van peor caen pronto y los buenos juegan más combates.
+2. Acepta el mejor si gana con claridad en 12.000 combates nuevos, y vuelve a empezar desde él.
+3. Cuando ninguno mejora, prueba las 20 naturalezas en los 24 mejores cambios, y después unas 9.000 parejas de cambios y 2.000 parejas de naturalezas.
+4. Repite desde equipos nuevos sin la Mega ni el legendario ya explorados: una vez más si ya gana casi siempre, cinco si el jefe es difícil.
+5. Mide los finalistas en 100.000 combates que no se han usado para elegir.
+6. `npm run data:check-best` pulsa los botones de la calculadora en los 60 equipos. Si alguno propone algo mejor, ese equipo vuelve a la búsqueda desde ahí.
+
+Manda el porcentaje de victorias. A igualdad, gana el que acaba antes. No es una demostración: hay demasiadas combinaciones de seis para probarlas todas. Donde el equipo ya gana casi el 100 %, no queda margen para otro mejor.
 
 ### Límites
 
@@ -63,19 +83,20 @@ Lo que no hace:
 
 El motor (`src/engine/`) es copia literal del de PokéCatch Lab, y los datos (`public/data/`) salen del código público del juego. `public/data/meta.json` guarda la versión del juego y el SHA-256 del motor.
 
-Las cifras grandes de «Mejores equipos» están medidas con este motor, a 10.000 combates por equipo. La cifra «Publicado» viene de la campaña original, hecha antes de incorporar la regla por la que un Pokémon que falla acierta el siguiente ataque. Los equipos se eligieron con aquel motor, así que alguno puede haber dejado de ser el mejor.
+Las cifras grandes de «Mejores equipos» son 10.000 combates con este motor. Los equipos salen de la búsqueda descrita arriba, que parte de los que publicó PokéCatch Lab.
 
 Las ilustraciones se cargan desde [PokeAPI](https://github.com/PokeAPI/sprites) y los sprites desde el juego. No están en el repositorio.
 
 ## Desarrollo
 
-Necesitas Node 24 o posterior.
+Necesitas Node 26 o posterior.
 
 ```bash
 npm install
 npm run dev
 npm test            # motor, cifras conocidas, legalidad, enlaces y datos
 npm run build
+npm run build:kernel # solo si tocas native/; necesita Rust con wasm32-unknown-unknown
 npm run test:e2e    # recorrido completo en Chromium; capturas en .tmp/
 ```
 
@@ -85,13 +106,18 @@ Cada push a `main` pasa los tests y publica en GitHub Pages.
 
 ### Actualizar los datos
 
+La web lee la versión que sirve el juego y avisa si va por delante de `meta.json`. Si solo cambian números (estadísticas, movimientos, jefes, probabilidades), basta con importar y repetir la búsqueda. Si cambia una regla del combate, hay que tocar `src/engine/` y `native/src/lib.rs`; `test/kernel.test.ts` falla mientras no coincidan.
+
 ```bash
 npm run data:import -- /ruta/a/pokecacth --version=v0.6.311 --build=3d4b31f6fd
-npm run data:measure -- 10000 4   # combates por equipo e hilos
+npm run data:search -- --workers=6   # busca los equipos; se puede cortar y reanudar
+npm run data:publish-best
+npm run data:measure -- 10000 4      # combates por equipo e hilos
+npm run data:check-best -- --workers=6 # comprueba que ningún botón los mejora
 npm test
 ```
 
-La importación se detiene sin tocar nada si el motor de origen no incluye la regla de precisión. Con `--engine=/otra/ruta` puedes coger el motor de otra copia del Lab. Si el motor cambia, las mediciones anteriores se descartan y hay que repetirlas.
+La importación se detiene sin tocar nada si el motor de origen no incluye la regla de precisión. Con `--engine=/otra/ruta` puedes coger el motor de otra copia del Lab. Si cambian el motor o los datos, las mediciones y las búsquedas anteriores no valen y hay que repetirlas.
 
 ## Licencia
 

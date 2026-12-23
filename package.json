@@ -9,10 +9,14 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
+    "build:kernel": "native/build.sh",
     "preview": "vite preview --port 4317 --strictPort",
     "test": "node --test test/*.test.ts",
     "test:e2e": "node test/e2e/run.ts",
     "data:import": "node scripts/import-lab.ts",
+    "data:search": "node scripts/search-best.ts",
+    "data:publish-best": "node scripts/publish-best.ts",
+    "data:check-best": "node scripts/check-best.ts",
     "data:measure": "node scripts/measure-teams.ts"
   },
   "dependencies": {

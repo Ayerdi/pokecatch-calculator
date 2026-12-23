@@ -1,5 +1,6 @@
 import { createEngine } from '../engine/engine-core.mjs';
 import { eliteBossProfile } from '../engine/elite-knobs.mjs';
+import { createKernel, type Fighter, type Kernel, type Scene } from './kernel.ts';
 import { emptyRun } from './stats.ts';
 import type { Conditions, Game, Member, RunStats } from './types.ts';
 
@@ -10,8 +11,11 @@ export function tasteOf(member: Member) {
   return member.nature ? { up: { [member.nature.up]: 25 }, h: member.nature.down } : undefined;
 }
 
-export function createSimulator(game: Game) {
+/** Con `module` (el núcleo en WebAssembly) `run` va mucho más rápido y da lo mismo, tirada a tirada. */
+export function createSimulator(game: Game, module?: WebAssembly.Module) {
   const E = createEngine(game);
+  const kernel: Kernel | null = module ? createKernel(module, game, E) : null;
+  let scene: Scene | null = null;
   const bosses = new Map(game.bosses.map(b => [b.id, b]));
 
   function scenario(c: Conditions) {
@@ -45,6 +49,12 @@ export function createSimulator(game: Game) {
   function run(team: Member[], c: Conditions, from: number, trials: number, detail = true): RunStats {
     const sc = scenario(c);
     const options = team.map(m => unitOptions(m, sc.rank));
+    if (kernel && team.length === 6) {
+      const { weather, night, burstMove, counterMove } = sc.opts;
+      const key = [c.bossId, c.stage, weather, night].join();
+      if (scene?.key !== key) scene = { key, boss: sc.make() as unknown as Fighter, power: sc.power, tier: sc.rank, weather, night, burst: burstMove, counter: counterMove };
+      return kernel.run(team.map((m, k) => E.unit(m.id, options[k]) as unknown as Fighter), scene, from, trials, detail);
+    }
     const out = emptyRun(trials, detail ? team.length : 0);
     for (let i = 0; i < trials; i++) {
       const boss = sc.make();

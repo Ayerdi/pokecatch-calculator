@@ -14,7 +14,7 @@ export function wilson(wins: number, trials: number, z = 1.959963984540054): Int
 }
 
 /** Diferencia B − A sobre las mismas semillas, con IC95 de la media pareada. */
-export function pairedDiff(a: Uint8Array, b: Uint8Array): Interval & { mean: number; n: number } {
+export function pairedDiff(a: Uint8Array, b: Uint8Array, z = 1.959963984540054): Interval & { mean: number; n: number } {
   const n = Math.min(a.length, b.length);
   if (n < 2) return { mean: 0, low: -1, high: 1, n };
   let sum = 0;
@@ -26,7 +26,7 @@ export function pairedDiff(a: Uint8Array, b: Uint8Array): Interval & { mean: num
   }
   const mean = sum / n;
   const sd = Math.sqrt(Math.max(0, squares - n * mean * mean) / (n - 1));
-  const half = (1.959963984540054 * sd) / Math.sqrt(n);
+  const half = (z * sd) / Math.sqrt(n);
   return { mean, low: mean - half, high: mean + half, n };
 }
 
@@ -54,8 +54,8 @@ export function mergeRun(into: RunStats, part: RunStats, offset: number): void {
 
 export const pct = (x: number, digits = 1) =>
   `${(x * 100).toLocaleString('es-ES', { minimumFractionDigits: digits, maximumFractionDigits: digits })} %`;
-/** Tasa de victorias: nunca redondea a 0 % ni a 100 % si no es exacto. */
-export function rate(x: number, digits = 1): string {
+/** Tasa de victorias: nunca redondea a 0 % ni a 100 % si no es exacto. Muy cerca del 100 % da otro decimal. */
+export function rate(x: number, digits = x > 0.998 && x < 1 ? 2 : 1): string {
   const step = 10 ** -(digits + 2);
   if (x > 0 && x < step / 2) return `<${pct(step, digits)}`;
   if (x < 1 && x > 1 - step / 2) return `>${pct(1 - step, digits)}`;
