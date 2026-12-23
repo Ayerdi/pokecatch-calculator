@@ -1,0 +1,33 @@
+{
+  "name": "pokecatch-calculator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Calculadora de combate de PokéCatch: simula tu equipo contra los jefes Élite VI y las incursiones Mega, en el navegador.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4317 --strictPort",
+    "test": "node --test test/*.test.ts",
+    "test:e2e": "node test/e2e/run.ts",
+    "data:import": "node scripts/import-lab.ts",
+    "data:measure": "node scripts/measure-teams.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

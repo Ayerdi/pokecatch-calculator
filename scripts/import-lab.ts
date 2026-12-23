@@ -1,0 +1,130 @@
+// Importa motor y datos desde una copia local de PokéCatch Lab (solo lectura).
+// Uso: npm run data:import -- /ruta/a/pokecacth --version=v0.6.311 --build=3d4b31f6fd
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const args = process.argv.slice(2);
+const opt = (name: string) => args.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
+const LAB = path.resolve(args.find(a => !a.startsWith('--')) ?? path.join(ROOT, '../pokecacth'));
+// El motor puede venir de otra copia del Lab (por ejemplo, mientras se regeneran los artefactos).
+const ENGINE_LAB = path.resolve(opt('engine') ?? LAB);
+const read = (file: string) => JSON.parse(fs.readFileSync(path.join(LAB, file), 'utf8'));
+const write = (file: string, value: unknown) => {
+  const out = path.join(ROOT, 'public/data', file);
+  fs.writeFileSync(out, JSON.stringify(value));
+  console.log(file, (fs.statSync(out).size / 1024).toFixed(0), 'KB');
+};
+
+const ENGINE = ['engine-core', 'stats', 'status-rules', 'weather-rules', 'elite-knobs'];
+const hash = crypto.createHash('sha256');
+const sources = ENGINE.map(name => [name, fs.readFileSync(path.join(ENGINE_LAB, `tools/sim/${name}.mjs`))] as const);
+// Se comprueba antes de escribir: sin esta regla las cifras de equipos frágiles salen infladas.
+if (!sources[0][1].includes('missPity')) throw new Error('El motor de origen no incluye missPity. No se ha tocado nada.');
+for (const [name, source] of sources) {
+  hash.update(source);
+  fs.writeFileSync(path.join(ROOT, `src/engine/${name}.mjs`), source);
+}
+
+const game = read('data/game.json');
+const forms = read('data/pokemon-form-sprites.json').forms;
+const best = read('data/boss-best-teams.json');
+const audited = read('data/boss-best-teams-winrate.json');
+const changelog = read('data/game-changelog.json');
+const { withMegaRaidZone } = await import(pathToFileURL(path.join(LAB, 'tools/lib/mega-raid.mjs')).href);
+
+// El extractor deja varias formas con su nombre francés.
+const FORM_ES: Record<string, string> = {
+  'Forme Chaleur': 'Calor', 'Forme Lavage': 'Lavado', 'Forme Froid': 'Frío', 'Forme Hélice': 'Ventilador',
+  'Forme Tonte': 'Corte', 'Hoopa Déchaîné': 'Desatado', Femelle: 'Hembra', 'Fleur Jaune': 'Flor Amarilla',
+  'Fleur Orange': 'Flor Naranja', 'Fleur Bleue': 'Flor Azul', 'Fleur Blanche': 'Flor Blanca',
+  'Taille Mini': 'Tamaño Pequeño', 'Taille Maxi': 'Tamaño Grande', 'Taille Ultra': 'Tamaño Extragrande',
+  'Troizépi': 'Pico Oreja', 'Temps Ensoleillé': 'Forma Soleada', 'Motif Bleu': 'Raya Azul',
+  'Mode Transe': 'Modo Daruma', 'Forme Assaut': 'Forma Filo', 'Coupe Cœur': 'Corte Corazón',
+  'Coupe Étoile': 'Corte Estrella', 'Coupe Diamant': 'Corte Diamante', 'Coupe Demoiselle': 'Corte Señorita',
+  'Coupe Madame': 'Corte Dama', 'Coupe Monsieur': 'Corte Caballero', 'Coupe Reine': 'Corte Aristócrata',
+  'Coupe Kabuki': 'Corte Kabuki', 'Coupe Pharaon': 'Corte Faraónico', 'Motif Archipel': 'Isleño',
+  'Motif Continent': 'Continental', 'Motif Monarchie': 'Regio', 'Motif Fantaisie': 'Fantasía',
+  'Motif Verdure': 'Vergel', 'Motif Sécheresse': 'Desierto', 'Motif Blizzard': 'Polar', 'Motif Jungle': 'Jungla',
+  'Motif Rivage': 'Marino', 'Motif Métropole': 'Moderno', 'Motif Cyclone': 'Monzón',
+  'Motif Soleil Levant': 'Solar', 'Motif Poké Ball': 'Poké Ball', 'Motif Banquise': 'Tundra',
+  'Motif Delta': 'Pantano', 'Motif Sable': 'Oasis', 'Motif Mangrove': 'Estepa', 'Motif Zénith': 'Océano',
+  'Motif Glace': 'Taiga',
+};
+function displayName(raw: string): string {
+  const match = /^(.*?)\s*\((.+)\)$/.exec(raw);
+  if (!match) return raw;
+  const [, base, form] = match;
+  const mega = /^Méga(?:\s+([XY]))?$/.exec(form);
+  if (mega) return `Mega ${base}${mega[1] ? ` ${mega[1]}` : ''}`;
+  if (form === 'Primo') return `${base} primal`;
+  return `${base} (${FORM_ES[form] ?? form})`;
+}
+
+const species = game.species.map((s: any) => ({
+  id: s.id, num: s.num ?? s.id, key: s.key, name: displayName(s.name), types: s.types, stats: s.stats, bst: s.bst,
+  legendary: !!s.legendary, mythical: !!s.mythical, baby: !!s.baby, mega: !!s.mega, lastEvo: !!s.lastEvo,
+  battleMoves: s.battleMoves?.length ? s.battleMoves : s.moves,
+  art: forms[s.id]?.papiId ?? (!s.form && !s.unique && s.id <= 1025 ? s.id : 0),
+}));
+const used = new Set(species.flatMap((s: any) => s.battleMoves));
+for (const zone of game.zones) { used.add(zone.burst); used.add(zone.counter); }
+for (const raid of game.megaRaid) used.add(raid.burst);
+const moves = Object.fromEntries(Object.entries(game.moves).filter(([key]) => used.has(key)));
+
+const PLACE_ES: Record<string, string> = {
+  'Repaire Team Flare': 'Guarida del Team Flare', 'Grotte Coda': 'Cueva Desenlace', 'Grotte Miroitante': 'Cueva Reflejos',
+  'Grotte Origine': 'Cueva Ancestral', 'Caverne Azurée': 'Cueva Celeste', 'Île du Sud': 'Isla del Sur', 'Pilier Céleste': 'Pilar Celeste',
+  Batisques: 'Ciudad Batik', 'Route 17': 'Ruta 17', 'Kyurem Negro': 'Cueva Cíclope', 'Kyurem Blanco': 'Cueva Cíclope',
+};
+const ZONE_KEYS = ['id', 'species', 'name', 'region', 'hp', 'power', 'eliteAdj', 'formAdj', 'eliteChroma',
+  'eliteChromaByForm', 'eliteOverride', 'eliteHp', 'eliteP', 'forms', 'burst', 'counter', 'weather'];
+const placeOf = (entry: any, base: any): string =>
+  entry.set === 'rotation' ? game.megaRaid.find((r: any) => r.id === entry.bossId).zone : base.name;
+const bosses = best.bosses.map((entry: any) => {
+  const base = game.zones.find((z: any) => z.id === entry.zoneId || z.species === entry.zoneId);
+  let zone = base;
+  if (entry.set === 'rotation') {
+    // Latias y Latios no tienen zona fija: solo existen como incursión.
+    const spec = species.find((s: any) => s.id === entry.bossId);
+    zone = { ...withMegaRaidZone(game, base ?? { id: entry.zoneId, species: spec.num, forms: null, weather: null }, entry.bossId), forms: [entry.bossId] };
+  }
+  if (!zone) throw new Error(`Sin zona para el jefe ${entry.bossId}`);
+  return {
+    id: entry.bossId, set: entry.set === 'rotation' ? 'mega' : 'elite',
+    place: PLACE_ES[placeOf(entry, base)] ?? placeOf(entry, base), region: entry.set === 'rotation' ? 'kalos' : base.region,
+    zone: { ...Object.fromEntries(ZONE_KEYS.filter(k => zone[k] != null).map(k => [k, zone[k]])), weather: zone.weather ?? null },
+  };
+});
+const slim = {
+  config: game.config, types: Object.fromEntries(Object.entries(game.types).map(([k, t]: any) => [k, { name: t.name, color: t.color }])),
+  typeChart: game.typeChart, underground: { rankStat: game.underground.rankStat ?? 1 }, moves, species, bosses,
+};
+
+const previous: Map<string, any> = new Map();
+try {
+  const old = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/best-teams.json'), 'utf8'));
+  if (old.engineSha256 === hash.copy().digest('hex')) for (const t of old.teams) previous.set(`${t.bossId}:${t.team}`, t.measured);
+} catch { /* primera importación */ }
+const sha = hash.digest('hex');
+const teams = best.bosses.map((entry: any) => {
+  const final = audited.bosses.find((b: any) => b.bossId === entry.bossId && b.confirmed);
+  const source = final ?? entry;
+  return {
+    bossId: entry.bossId, team: source.teamIds, status: final ? 'definitiva' : 'provisional',
+    published: { rate: source.metrics.winRate, trials: source.metrics.trials, auditedAt: final?.auditedAt ?? null },
+    measured: previous.get(`${entry.bossId}:${source.teamIds}`) ?? null,
+    runnerUp: source.validation?.runnerUp?.teamIds ?? null,
+  };
+});
+
+fs.mkdirSync(path.join(ROOT, 'public/data'), { recursive: true });
+write('game.json', slim);
+write('best-teams.json', { engineSha256: sha, teams });
+write('meta.json', {
+  gameVersion: opt('version') ?? changelog.version, gameBuild: opt('build') ?? changelog.build,
+  checkedAt: new Date().toISOString().slice(0, 10), importedAt: new Date().toISOString(), engineSha256: sha,
+  counts: { species: species.length, moves: Object.keys(moves).length, bosses: bosses.length },
+});

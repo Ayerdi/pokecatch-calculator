@@ -1,0 +1,67 @@
+export type TypeKey = string;
+export type StatKey = 'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe';
+export type BoostStat = Exclude<StatKey, 'hp'>;
+
+export interface Species {
+  id: number; num: number; key: string; name: string; types: TypeKey[];
+  stats: Record<StatKey, number>; bst: number;
+  legendary: boolean; mythical: boolean; baby: boolean; mega: boolean;
+  lastEvo: boolean; battleMoves: string[];
+  /** Artwork de PokeAPI cuando la forma tiene número propio. 0 = usar el sprite del juego. */
+  art: number;
+}
+export interface Move {
+  name: string; type: TypeKey; cat: 'phys' | 'spec' | 'status'; power: number; acc: number;
+  status: string | null; statusChance: number;
+}
+export interface Boss {
+  id: number; set: 'elite' | 'mega'; place: string; region: string;
+  zone: Record<string, any> & { weather: string | null };
+}
+export interface Game {
+  config: Record<string, any>;
+  types: Record<TypeKey, { name: string; color: string }>;
+  typeChart: Record<TypeKey, Record<TypeKey, number>>;
+  moves: Record<string, Move>;
+  species: Species[];
+  underground: { rankStat: number };
+  bosses: Boss[];
+}
+export interface Meta {
+  gameVersion: string; gameBuild: string; checkedAt: string; importedAt: string;
+  engineSha256: string; counts: { species: number; moves: number; bosses: number };
+}
+export interface Nature { up: BoostStat; down: BoostStat }
+export interface Member {
+  id: number; shiny: boolean;
+  /** Bonus del Shinydex, de 0 a 0,2. Lo indica la persona; nunca se deduce. */
+  bonus: number;
+  rank: number;
+  nature: Nature | null;
+  /** Movimientos vetados. */
+  ban: string[];
+}
+export type Slot = Member | null;
+export type Phase = 'morning' | 'day' | 'night';
+export interface Conditions {
+  bossId: number; stage: number; phase: Phase;
+  /** 'zone' usa el clima real de la zona. */
+  weather: string;
+}
+export interface MemberStats {
+  dealt: number; physical: number; special: number; dot: number;
+  taken: number; survived: number; blocked: number; confusion: number;
+}
+export interface RunStats {
+  trials: number; wins: number; damage: number; rounds: number;
+  /** Batallas perdidas según la vida que le quedaba al jefe, en tramos del 10 %. */
+  lossBins: number[];
+  winBits: Uint8Array;
+  members: MemberStats[];
+}
+export interface BestTeam {
+  bossId: number; team: number[]; status: 'definitiva' | 'provisional';
+  published: { rate: number; trials: number; auditedAt: string | null };
+  measured: { wins: number; trials: number; damage: number; rounds: number } | null;
+  runnerUp: number[] | null;
+}
