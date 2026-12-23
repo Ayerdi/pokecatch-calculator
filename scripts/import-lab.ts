@@ -23,6 +23,7 @@ const hash = crypto.createHash('sha256');
 const sources = ENGINE.map(name => [name, fs.readFileSync(path.join(ENGINE_LAB, `tools/sim/${name}.mjs`))] as const);
 // Se comprueba antes de escribir: sin esta regla las cifras de equipos frágiles salen infladas.
 if (!sources[0][1].includes('missPity')) throw new Error('El motor de origen no incluye missPity. No se ha tocado nada.');
+if (!sources[0][1].includes("'struggle'")) throw new Error('El motor de origen no incluye Forcejeo (struggle). No se ha tocado nada.');
 for (const [name, source] of sources) {
   hash.update(source);
   fs.writeFileSync(path.join(ROOT, `src/engine/${name}.mjs`), source);

@@ -136,7 +136,7 @@ export function MemberEditor({ game, dex, member, conditions, sim, onSave, onClo
         {member.nature?.levels && <p className="hint">La tuya está a medio entrenar: {natureSpoken(member.nature)}. Si la cambias aquí, se pone al máximo.</p>}
         {!!up !== !!down && <p className="hint hint-warn">Elige también la otra estadística: la naturaleza sube una y baja otra.</p>}
         <h3 className="group-title">Movimientos <span>{moves.length - member.ban.length} de {moves.length}</span></h3>
-        <p className="hint">El juego elige el movimiento en cada turno. Desmarca los que tengas vetados.</p>
+        <p className="hint">El juego elige el movimiento en cada turno. Desmarca los que tengas vetados. Si ninguno de los que quedan le hace efecto al jefe, usará Forcejeo.</p>
         <ul className="moves">
           {moves.map(k => {
             const m = game.moves[k];

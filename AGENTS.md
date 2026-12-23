@@ -6,7 +6,7 @@ El método y el proceso de búsqueda están en `README.md`. Aquí va lo que hay 
 
 ## Reglas que no se saltan
 
-1. **No edites `src/engine/*.mjs`.** Son copia literal de PokéCatch Lab y los reemplaza `npm run data:import`. Si una regla está mal, se corrige en el Lab y se importa. El Lab se abre solo para leer.
+1. **No edites `src/engine/*.mjs`.** Son copia literal de PokéCatch Lab y los reemplaza `npm run data:import`. Si una regla está mal, se corrige en el Lab y se importa. El Lab se abre solo para leer. Hay una excepción pendiente: Forcejeo (`struggle` en `engine-core.mjs`) se añadió aquí porque el Lab no lo tiene. `data:import` se niega a copiar un motor sin esa regla.
 2. **Los dos motores dan lo mismo, tirada a tirada.** `native/src/lib.rs` replica el combate de JavaScript, incluido cuántos números al azar gasta y en qué orden. Si cambia una regla, cambian los dos, y se compila con `npm run build:kernel`. `kernel.wasm` va en el repositorio porque CI no lo compila.
 3. **No cambies las semillas** (`1 + i × 104729`). Las cifras publicadas, los enlaces y los tests dependen de ellas.
 4. **No escribas a mano `public/data/*.json`.** Salen de los scripts `data:*`. Si cambian el motor o `game.json`, las mediciones y búsquedas anteriores ya no valen.

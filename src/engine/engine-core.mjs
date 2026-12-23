@@ -12,7 +12,9 @@ const C = GAME.config;
 const STATS = createStats(GAME);
 const { statsOf, maxHp, tasteBonus, tasteMult, tasteKey, shinyBonusOf } = STATS;
 const DEX = new Map(GAME.species.map(s => [s.id, s]));
-const MOVES = GAME.moves;
+// Bundle `Wa`: with damaging moves but none able to touch the target, the unit
+// uses struggle. `typeless`: no STAB, no weather and never resisted.
+const MOVES = { ...GAME.moves, struggle: { name: 'Forcejeo', type: null, cat: 'phys', power: 50, acc: 100, status: null, statusChance: 0 } };
 const TC = GAME.typeChart;
 const TYPES = GAME.types;
 
@@ -181,10 +183,11 @@ function bestMove(a, d, ctx = null) {
     + (ctx?.key ? '>' + ctx.key : '');
   const cached = moveCache.get(ck);
   if (cached !== undefined) return cached;
-  let best = null, bv = 0;
+  let best = null, bv = 0, armed = false;
   for (const k of a.moves) {
     const M = MOVES[k];
     if (!M || movePower(k) <= 0) continue;
+    armed = true;
     const phys = M.cat === 'phys';
     const atk = attackOf(a, phys);
     const def = defenseOf(d, phys);
@@ -197,6 +200,7 @@ function bestMove(a, d, ctx = null) {
       moveAcc(k) / 100 * typed * e;
     if (v > bv) { bv = v; best = k; }
   }
+  if (!best && armed) best = 'struggle';
   if (moveCache.size > 400000) moveCache.clear();
   moveCache.set(ck, best);
   return best;
@@ -288,7 +292,8 @@ function chooseMove(a, d, mult, rng, ctx = null) {
   for (let i = plan.sts.length - 1; i >= 0; i--) {
     const k = plan.sts[i];
     if (canGet(d, MOVES[k].status)) {
-      if (rng() < (C.statusMoveChance ?? 0.3)) return k;
+      // Bundle `Dr`: with only struggle left, an applicable status move always wins.
+      if (rng() < (C.statusMoveChance ?? 0.3) || plan.best === 'struggle') return k;
       break;
     }
   }
@@ -905,7 +910,7 @@ function runMany(teamMons, makeEnemies, n, opts = {}) {
 }
 
   return {
-    GAME, SPECIES, byId, isLegend, mulberry32, movePower, minPower, moveAcc,
+    GAME, MOVES, SPECIES, byId, isLegend, mulberry32, movePower, minPower, moveAcc,
     statsOf, maxHp, statMultiplier: STATS.statMultiplier, shinyBonusOf, STAT_KEYS: STATS.STAT_KEYS,
     TASTE_STATS: STATS.TASTE_STATS, tasteKey, effectiveness, profile, unit,
     expectedDamage, battle, bossRage, combatRank, runMany, tasteBonus, tasteMult, usableMoves,

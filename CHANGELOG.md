@@ -2,6 +2,10 @@
 
 Lo que cambia para quien usa la calculadora. La web enseña este mismo archivo en «Novedades».
 
+## 1.10 · 23 de diciembre de 2026
+
+- **Forcejeo:** si vetas todos los ataques que le hacen efecto al jefe, tu Pokémon usa Forcejeo y pone estados siempre que puede, igual que en el juego. Antes se quedaba quieto y el porcentaje salía demasiado bajo. Los equipos recomendados no cambian.
+
 ## 1.9 · 23 de diciembre de 2026
 
 - **Corrección en «A quién subir»:** comparaba a los tuyos con la naturaleza de ahora, casi siempre neutra, y así elegía mal. Ahora cada paso te dice también qué naturaleza ponerle, y a los que ya están a rango 5 les busca solo eso.

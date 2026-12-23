@@ -16,11 +16,20 @@ const dex = new Map(game.species.map(s => [s.id, s]));
 const slow = createSimulator(game);
 const fast = createSimulator(game, kernelModule());
 
+const useful = (g: Game, move: string, types: string[]) =>
+  g.moves[move]?.power > 0 && types.every(t => (g.typeChart as unknown as Record<string, Record<string, number>>)[g.moves[move].type]?.[t] !== 0);
+
 test('mismos resultados que el motor en JS contra los 60 jefes', t => {
   let seed = Number(process.env.SEED ?? 7);
   const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2 ** 32; };
   const pick = <T>(list: readonly T[]) => list[Math.floor(rnd() * list.length)];
   const each = Number(process.env.TEAMS ?? 4);
+  // Uno de cada diez se queda sin ataques que hagan efecto: ahí el juego usa Forcejeo.
+  const vetoes = (s: Game['species'][number], bossId: number) => {
+    const x = rnd();
+    if (x < 0.1) return s.battleMoves.filter(k => useful(game, k, dex.get(bossId)!.types));
+    return x < 0.3 ? [pick(s.battleMoves)] : [];
+  };
   let battles = 0;
   let wins = 0;
   for (const boss of game.bosses) for (let k = 0; k < each; k++) {
@@ -32,7 +41,7 @@ test('mismos resultados que el motor en JS contra los 60 jefes', t => {
     do {
       team = Array.from({ length: 6 }, () => {
         const s = pick(game.species);
-        return { ...newMember(s.id, pick([0, 0.1, 0.2])), shiny: rnd() < 0.8, rank: rnd() < 0.7 ? 5 : Math.floor(rnd() * 6), nature: pick(ALL_NATURES), ban: rnd() < 0.2 ? [pick(s.battleMoves)] : [] };
+        return { ...newMember(s.id, pick([0, 0.1, 0.2])), shiny: rnd() < 0.8, rank: rnd() < 0.7 ? 5 : Math.floor(rnd() * 6), nature: pick(ALL_NATURES), ban: vetoes(s, c.bossId) };
       });
     } while (teamIssues(team, boss.id, dex).length);
     // Al azar casi siempre se pierde: uno de cada cuatro es el equipo publicado, para comparar también victorias.
@@ -55,4 +64,15 @@ test('las cifras publicadas de equipos y sustitutos salen iguales al simularlas'
     assert.equal(fast.run(bestTeamMembers(t), c(t.bossId), 0, t.measured!.trials, false).wins, t.measured!.wins, `${t.bossId}`);
     assert.equal(fast.run(withSub(t, slot, sub), c(t.bossId), 0, t.subs!.trials, false).wins, sub.wins, `${t.bossId}: ${sub.id}`);
   });
+});
+
+test('sin ataques que hagan efecto, usa Forcejeo y antes que eso el estado', () => {
+  // Medido con el código del juego (75de28d93c): Yveltal, Élite VI, Hypno solo con ataques psíquicos.
+  const team = [64602, 71811, 369, 409, 464, 97].map(id => newMember(id, 0.1));
+  team[5].ban = ['headbutt', 'pound', 'wake-up-slap'];
+  const r = fast.run(team, { bossId: 717, stage: 6, phase: 'day', weather: 'zone' }, 0, 2000);
+  const hypno = r.members[5];
+  assert.ok(hypno.physical > 0, 'Forcejeo hace daño');
+  assert.equal(hypno.special, 0);
+  assert.ok(hypno.dot / r.trials > 7000, `veneno: ${hypno.dot / r.trials}`);
 });

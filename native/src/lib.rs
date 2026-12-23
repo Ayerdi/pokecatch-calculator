@@ -35,6 +35,7 @@ pub struct Move {
 pub struct Table {
     sts_n: f64,
     moves_n: f64,
+    cornered: f64, // 1 si ningún ataque propio le hace nada al rival: solo le queda Forcejeo
     sts: [f64; STS],
     ko_n: [f64; 9],
     ko_damage: [[f64; KOS]; 9],
@@ -96,7 +97,7 @@ pub struct Output {
 
 const MOVE0: Move = Move { kind: 0.0, acc: 0.0, chance: 0.0, status: 0.0, hits: 0.0, special: 0.0, listed: 0.0, pre: [[0.0; 9]; 3] };
 const TABLE0: Table = Table {
-    sts_n: 0.0, moves_n: 0.0, sts: [0.0; STS], ko_n: [0.0; 9], ko_damage: [[0.0; KOS]; 9], ko_move: [[0.0; KOS]; 9],
+    sts_n: 0.0, moves_n: 0.0, cornered: 0.0, sts: [0.0; STS], ko_n: [0.0; 9], ko_damage: [[0.0; KOS]; 9], ko_move: [[0.0; KOS]; 9],
     best: [0.0; 9], counter: [0.0; 9], burst: [0.0; 9], group: [[0.0; MOVES]; 9], moves: [MOVE0; MOVES],
 };
 static mut INPUT: Input = Input {
@@ -246,7 +247,7 @@ fn choose(t: &Table, a: &Unit, d: &Unit, body: &Body, rng: &mut Rng, r: &Rules) 
     for i in (0..t.sts_n as usize).rev() {
         let k = t.sts[i] as usize;
         if can_get(d, body, t.moves[k].status as u8) {
-            if rng.next() < r.status_move { return k as i32; }
+            if rng.next() < r.status_move || t.cornered == 1.0 { return k as i32; }
             break;
         }
     }

@@ -16,7 +16,7 @@ export interface Scene { boss: Fighter; power: number; tier: number; weather: st
 type Move = Game['moves'][string];
 
 const MOVES = 34, STS = 12, KOS = 16, BITS = 4096, MOVE = 34;
-const AT = { sts: 2, koN: 14, koDamage: 23, koMove: 167, best: 311, counter: 320, burst: 329, group: 338, moves: 338 + 9 * MOVES };
+const AT = { sts: 3, koN: 15, koDamage: 24, koMove: 168, best: 312, counter: 321, burst: 330, group: 339, moves: 339 + 9 * MOVES };
 const TABLE = AT.moves + MOVES * MOVE;
 const RULES = 34, BODY = 5;
 const STATUS = ['', 'burn', 'poison', 'paralysis', 'sleep', 'freeze', 'confusion', 'tri'];
@@ -34,7 +34,7 @@ export function createKernel(module: WebAssembly.Module, game: Game, E: any) {
   let current: string[] = [];
 
   function table(a: Fighter, d: Fighter, mult: number, scene: Scene, isBoss: boolean): Float64Array {
-    const moveOf = (k: string): Move => game.moves[k];
+    const moveOf = (k: string): Move => E.MOVES[k];
     const scale = (status: string, stat: string) => { const x = cfg.statusFx?.STAT?.[status]; return x && x[0] === stat ? x[1] : 1; };
     const stat = (k: string, h: string, t: string) => {
       const phys = moveOf(k).cat === 'phys';
@@ -69,7 +69,7 @@ export function createKernel(module: WebAssembly.Module, game: Game, E: any) {
       let top: string | null = null;
       let v = 0;
       for (const k of damaging) if (eff(k) > 0 && worth(k, h, t, weather) > v) { v = worth(k, h, t, weather); top = k; }
-      return top;
+      return top ?? (damaging.length ? 'struggle' : null);
     };
     const list: string[] = isBoss ? [...damaging] : [];
     const index = (k: string | null) => {
@@ -120,6 +120,7 @@ export function createKernel(module: WebAssembly.Module, game: Game, E: any) {
     }));
     sts.forEach((k, i) => { out[AT.sts + i] = index(k); });
     out[1] = isBoss ? damaging.length : 0;
+    out[2] = damaging.length && !kos.length ? 1 : 0;
     if (list.length > MOVES) throw new Error('Demasiados movimientos');
     list.forEach((k, i) => {
       const M = moveOf(k);
