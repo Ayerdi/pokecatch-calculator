@@ -87,7 +87,7 @@ test('un equipo importado viaja entero en el enlace', () => {
 test('con niveles y naturalezas a medias, los dos motores juegan lo mismo', () => {
   const team = [382, 80, 226, 272, 143, 365].map(mine);
   const [slow, fast] = [createSimulator(game), createSimulator(game, kernelModule())].map(s => s.run(team, c, 0, 300));
-  assert.deepEqual(fast, slow);
+  assert.deepEqual({ ...fast, acts: null }, slow);
 });
 
 test('«Solo mis Pokémon» propone copias tuyas tal como están', async () => {

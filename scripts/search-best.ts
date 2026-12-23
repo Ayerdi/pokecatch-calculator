@@ -1,6 +1,7 @@
 // Busca el mejor equipo de seis contra cada jefe, con naturalezas, usando el motor de la calculadora.
 // Uso: npm run data:search -- --workers=6 [--bosses=73831,717] [--seeds=equipos.json] [--force]
 // Guarda un resultado por jefe en .search/ y se puede cortar y reanudar.
+// Con --goal=fast busca el más rápido (menos tiempo por victoria, contando las derrotas) y guarda en .search-fast/.
 //
 // Desde cada punto de partida prueba todos los cambios legales de un hueco (con sus naturalezas), las 20
 // naturalezas de cada miembro y los cambios de orden, y acepta el mejor si gana con claridad. Cuando ninguno
@@ -9,17 +10,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { actsMs, INTRO_MS } from '../src/core/clock.ts';
 import { isLegend, teamIssues } from '../src/core/legality.ts';
 import { likelyNatures, NATURES } from '../src/core/natures.ts';
 import { newMember } from '../src/core/share.ts';
 import { kernelModule } from './kernel-file.ts';
 import { createSimulator } from '../src/core/simulator.ts';
 import { distinctFighters } from '../src/core/swaps.ts';
-import type { Conditions, Game, Member, Nature, Species } from '../src/core/types.ts';
+import type { Conditions, Game, Member, Nature, RunStats, Species } from '../src/core/types.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const DATA = path.join(ROOT, 'public/data');
-const OUT = path.join(ROOT, '.search');
 export const SEARCH_METHOD = 'search-v2';
 const read = (file: string) => JSON.parse(fs.readFileSync(file, 'utf8'));
 interface Gene { id: number; nature: Nature | null }
@@ -27,16 +28,18 @@ type Team = Gene[];
 /** Un punto de partida: solo los Pokémon, o también con sus naturalezas. */
 type Seed = number[] | { team: number[]; natures: (Nature | null)[] };
 const args = process.argv.slice(2);
+export type Goal = 'safe' | 'fast';
+export const outDir = (goal: Goal) => path.join(ROOT, goal === 'fast' ? '.search-fast' : '.search');
 const opt = (name: string) => args.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 
 export interface Found {
   method: string; engineSha256: string; bossId: number; team: number[]; natures: (Nature | null)[];
-  validation: { trials: number; wins: number; damage: number; rounds: number };
+  validation: { trials: number; wins: number; damage: number; rounds: number; ms: number };
   starts: { from: string; team: number[]; wins: number; trials: number; rounds: number }[];
   battles: number; candidates: number; seconds: number;
 }
 
-function searchBoss(game: Game, bossId: number, seeds: Seed[], say: (s: string) => void): Omit<Found, 'engineSha256'> {
+function searchBoss(game: Game, bossId: number, seeds: Seed[], aim: Goal, say: (s: string) => void): Omit<Found, 'engineSha256'> {
   const sim = createSimulator(game, kernelModule());
   const dex = new Map(game.species.map(s => [s.id, s]));
   const c: Conditions = { bossId, stage: 6, phase: 'day', weather: 'zone' };
@@ -60,10 +63,25 @@ function searchBoss(game: Game, bossId: number, seeds: Seed[], say: (s: string) 
     battles += n;
     return sim.run(members(t), c, from, n, false);
   };
+  /** Tiempo total a ×3 de unas tiradas, con las presentaciones y las derrotas. */
+  const msOf = (r: RunStats) => r.trials * INTRO_MS + actsMs(r.acts![0], 3) + actsMs(r.acts![1], 3);
+  // Más rápido es menos tiempo por victoria. Es un cociente, así que se compara contra el ritmo del equipo actual:
+  // `pace` son sus victorias por milisegundo, y suma puntos el que gana más de lo que ese ritmo daría en el mismo tiempo.
+  let pace = 0;
+  const keepPace = (t: Team) => {
+    if (aim !== 'fast') return;
+    const r = play(t, cursor, 4000);
+    cursor += 4000;
+    pace = r.wins / msOf(r);
+  };
   /** Victorias primero; el daño ordena a los que pierden y las rondas a los que ya ganan siempre. */
-  const value = (r: { wins: number; damage: number; rounds: number }, n: number) => (r.wins + 0.5 * r.damage) / n - (r.rounds / n) * 2e-4;
+  const value = (r: RunStats, n: number) => (aim === 'fast'
+    ? (r.wins + 0.1 * r.damage - pace * msOf(r)) / n
+    : (r.wins + 0.5 * r.damage) / n - (r.rounds / n) * 2e-4);
   /** Lo que decide: victorias. El daño y las rondas solo cuentan cuando los dos ganan lo mismo. */
-  const goal = (r: { wins: number; damage: number; rounds: number }, n: number) => (r.wins + 0.02 * r.damage) / n - (r.rounds / n) * 1e-5;
+  const goal = (r: RunStats, n: number) => (aim === 'fast'
+    ? (r.wins - pace * msOf(r)) / n
+    : (r.wins + 0.02 * r.damage) / n - (r.rounds / n) * 1e-5);
   const keyOf = (t: Team) => t.map(g => `${g.id}${g.nature ? g.nature.up + g.nature.down : ''}`).join();
 
   /** Eliminatoria: todos juegan las mismas tiradas y en cada ronda quedan menos. */
@@ -156,6 +174,7 @@ function searchBoss(game: Game, bossId: number, seeds: Seed[], say: (s: string) 
     });
   }
   function climb(t: Team): Team {
+    keepPace(t);
     // Primero a saltos, con cribas cortas; cuando ya no avanza, con la criba completa.
     for (let step = 0; step < 14; step++) {
       tracking = t;
@@ -163,6 +182,7 @@ function searchBoss(game: Game, bossId: number, seeds: Seed[], say: (s: string) 
       tracking = null;
       if (!next) break;
       t = next;
+      keepPace(t);
     }
     for (let step = 0; step < 25; step++) {
       const test = (list: Team[]) => list.find(x => better(t, x));
@@ -174,6 +194,7 @@ function searchBoss(game: Game, bossId: number, seeds: Seed[], say: (s: string) 
         ?? test(race([...doubles(t, 9000), ...pairs(t, 2000)], [[12, 900], [40, 180], [200, 24], [1500, 4]]));
       if (!next) break;
       t = next;
+      keepPace(t);
     }
     return t;
   }
@@ -196,26 +217,30 @@ function searchBoss(game: Game, bossId: number, seeds: Seed[], say: (s: string) 
   const locals: { from: string; team: Team }[] = [];
   const ban = new Set<number>();
   let level = 0;
-  for (let k = 0; k < (level >= 0.9995 ? 2 : 6); k++) {
+  keepPace(known[0]);
+  for (let k = 0; k < (aim === 'fast' ? 4 : level >= 0.9995 ? 2 : 6); k++) {
     const start = k === 0 ? race(known, [[200, 12], [4000, 1]])[0] : fresh(ban);
     const team = climb(start);
     for (const g of team) if (dex.get(g.id)!.mega || isLegend(dex.get(g.id)!)) ban.add(g.id);
     locals.push({ from: k === 0 ? 'conocido' : `nuevo ${k}`, team });
-    level = Math.max(level, play(team, cursor, 4000).wins / 4000);
-    say(`salida ${k + 1}: ${(level * 100).toFixed(2)} % (${Math.round((Date.now() - began) / 1000)} s)`);
+    const r = play(team, cursor, 4000);
+    level = Math.max(level, r.wins / 4000);
+    say(`salida ${k + 1}: ${(r.wins / 40).toFixed(2)} %, ${Math.round(msOf(r) / Math.max(1, r.wins) / 1000)} s por victoria (${Math.round((Date.now() - began) / 1000)} s)`);
   }
   // Los finalistas se miden en tiradas que no ha visto nadie.
   const FINAL = 100_000;
   const from = 50_000_000;
+  keepPace(locals[0].team);
   const results = locals.map(l => ({ ...l, r: play(l.team, from, FINAL) })).sort((a, b) => goal(b.r, FINAL) - goal(a.r, FINAL));
   // Una última subida desde el ganador, por si la mezcla de piezas nuevas abre algo.
   const last = climb(results[0].team);
   if (keyOf(last) !== keyOf(results[0].team)) results.unshift({ from: 'repaso', team: last, r: play(last, from, FINAL) });
-  results.sort((a, b) => goal(b.r, FINAL) - goal(a.r, FINAL));
+  if (aim === 'fast') results.sort((a, b) => msOf(a.r) / (a.r.wins || 0.1) - msOf(b.r) / (b.r.wins || 0.1));
+  else results.sort((a, b) => goal(b.r, FINAL) - goal(a.r, FINAL));
   const top = results[0];
   return {
     method: SEARCH_METHOD, bossId, team: top.team.map(g => g.id), natures: top.team.map(g => g.nature),
-    validation: { trials: FINAL, wins: top.r.wins, damage: top.r.damage / FINAL, rounds: top.r.rounds / FINAL },
+    validation: { trials: FINAL, wins: top.r.wins, damage: top.r.damage / FINAL, rounds: top.r.rounds / FINAL, ms: Math.round(msOf(top.r) / Math.max(1, top.r.wins)) },
     starts: results.map(x => ({ from: x.from, team: x.team.map(g => g.id), wins: x.r.wins, trials: FINAL, rounds: x.r.rounds / FINAL })),
     battles, candidates, seconds: Math.round((Date.now() - began) / 1000),
   };
@@ -230,10 +255,12 @@ export const dataSha = () => {
 
 if (!isMainThread && workerData?.search) {
   const game: Game = read(path.join(DATA, 'game.json'));
-  parentPort!.on('message', ({ bossId, seeds }) => {
-    parentPort!.postMessage({ done: searchBoss(game, bossId, seeds, text => parentPort!.postMessage({ bossId, text })) });
+  parentPort!.on('message', ({ bossId, seeds, aim }) => {
+    parentPort!.postMessage({ done: searchBoss(game, bossId, seeds, aim, text => parentPort!.postMessage({ bossId, text })) });
   });
 } else if (import.meta.main) {
+  const aim: Goal = opt('goal') === 'fast' ? 'fast' : 'safe';
+  const OUT = outDir(aim);
   fs.mkdirSync(OUT, { recursive: true });
   const sha = dataSha();
   const game: Game = read(path.join(DATA, 'game.json'));
@@ -258,15 +285,15 @@ if (!isMainThread && workerData?.search) {
       if (bossId === undefined) { void worker.terminate(); ok(); return; }
       const t = best.teams.find((x: any) => x.bossId === bossId);
       const last = fs.existsSync(fileOf(bossId)) ? read(fileOf(bossId)) as Found : null;
-      const own = [t, last].filter(Boolean).map(x => (x.natures ? { team: x.team, natures: x.natures } : x.team));
-      worker.postMessage({ bossId, seeds: [...own, ...(extra[bossId] ?? [])] });
+      const own = [t, aim === 'fast' && t.fast, last].filter(Boolean).map(x => (x.natures ? { team: x.team, natures: x.natures } : x.team));
+      worker.postMessage({ bossId, aim, seeds: [...own, ...(extra[bossId] ?? [])] });
     };
     worker.on('error', no);
     worker.on('message', m => {
       if (m.text) { console.log(`  ${name(m.bossId)}: ${m.text}`); return; }
       const f: Found = { ...m.done, engineSha256: sha };
       fs.writeFileSync(fileOf(f.bossId), JSON.stringify(f, null, 1));
-      console.log(`[${++done}/${total}] ${name(f.bossId)}: ${(f.validation.wins / f.validation.trials * 100).toFixed(2)} % en ${f.validation.rounds.toFixed(1)} rondas (antes ${(rateOf(f.bossId) * 100).toFixed(2)} %), ${f.team.map(name).join(', ')} · ${f.battles} combates, ${f.seconds} s`);
+      console.log(`[${++done}/${total}] ${name(f.bossId)}: ${(f.validation.wins / f.validation.trials * 100).toFixed(2)} % en ${f.validation.rounds.toFixed(1)} rondas, ${(f.validation.ms / 1000).toFixed(1)} s por victoria (antes ${(rateOf(f.bossId) * 100).toFixed(2)} %), ${f.team.map(name).join(', ')} · ${f.battles} combates, ${f.seconds} s`);
       next();
     });
     next();

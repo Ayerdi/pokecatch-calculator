@@ -1,5 +1,6 @@
 import type { Dex } from '../core/legality.ts';
 import type { Conditions, Member, RunStats } from '../core/types.ts';
+import { clock, fightTime } from '../core/clock.ts';
 import { num, pct, rate, wilson } from '../core/stats.ts';
 import { Art } from './art.tsx';
 import { Marks, Progress, tally } from './bits.tsx';
@@ -15,6 +16,8 @@ export function ResultPanel({ outcome, live, stale, busy, progress, blocked, err
   const run = live ?? outcome?.run ?? null;
   const ci = run?.trials ? wilson(run.wins, run.trials) : null;
   const t = tally(run);
+  const fast = run && fightTime(run, 3);
+  const slow = run && fightTime(run, 1);
   const old = stale && !busy && !!outcome;
   return (
     <section className="result" aria-labelledby="result-title" aria-busy={busy}>
@@ -36,7 +39,14 @@ export function ResultPanel({ outcome, live, stale, busy, progress, blocked, err
         <dl className="facts">
           <div><dt>Daño medio al jefe</dt><dd>{run?.trials ? pct(run.damage / run.trials) : '—'}</dd></div>
           <div><dt>Rondas de media</dt><dd>{run?.trials ? num(run.rounds / run.trials, 1) : '—'}</dd></div>
+          {fast && slow && <>
+            <div><dt>Tiempo en ganar, a ×3</dt><dd>{clock(fast.win)}</dd></div>
+            <div><dt>Tiempo en ganar, a ×1</dt><dd>{clock(slow.win)}</dd></div>
+          </>}
         </dl>
+        {fast && slow && run.wins / run.trials < 0.95 && (
+          <p className="hint">Media de los combates que ganas. Contando los que pierdes, cada victoria te cuesta {clock(fast.perWin)} a ×3 y {clock(slow.perWin)} a ×1.</p>
+        )}
       </div>
       {old && <p className="hint hint-warn" role="status">Has cambiado algo. Vuelve a simular para actualizar la cifra.</p>}
       {error && <p className="hint hint-warn" role="alert">{error}</p>}

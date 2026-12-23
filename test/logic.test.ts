@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { slotBlock, teamIssues } from '../src/core/legality.ts';
+import { ACTS, actsMs, clock, fightTime, INTRO_MS, teamTime } from '../src/core/clock.ts';
 import { bestTeamMembers, decodeState, encodeState, newMember, type AppState } from '../src/core/share.ts';
 import { pairedDiff, rate, wilson } from '../src/core/stats.ts';
-import { CLOSE, variantOf, withSub } from '../src/core/subs.ts';
+import { CLOSE, fastOf, variantOf, withSub } from '../src/core/subs.ts';
 import { legalSwaps } from '../src/core/swaps.ts';
 import type { BestTeam, Game } from '../src/core/types.ts';
 
@@ -61,6 +62,19 @@ test('Wilson y diferencia pareada', () => {
   assert.equal(rate(1), '100 %');
 });
 
+test('tiempo medio en ganar', () => {
+  assert.deepEqual([44_600, 60_000, 125_400, 3_600_000, 4_800_000].map(clock), ['45 s', '1 min', '2 min 5 s', '1 h', '1 h 20 min']);
+  const won = ACTS.map(k => (k === 'hit' ? 40 : 0));
+  const run = { trials: 4, wins: 2, acts: [won, won] as [number[], number[]] };
+  const t = fightTime(run, 3)!;
+  assert.equal(t.win, INTRO_MS + actsMs(won, 3) / 2);
+  // Con la mitad de derrotas igual de largas, cada victoria cuesta el doble.
+  assert.equal(t.perWin, 2 * t.win);
+  assert.ok(fightTime(run, 1)!.win > t.win);
+  assert.equal(fightTime({ ...run, wins: 0 }, 3), null);
+  assert.equal(fightTime({ ...run, acts: null }, 3), null);
+});
+
 test('los equipos publicados son legales y están medidos con este motor', () => {
   const { teams, engineSha256 } = read('best-teams.json') as { teams: BestTeam[]; engineSha256: string };
   assert.equal(engineSha256, read('meta.json').engineSha256);
@@ -69,6 +83,14 @@ test('los equipos publicados son legales y están medidos con este motor', () =>
     assert.deepEqual(teamIssues(team(...t.team), t.bossId, dex), [], String(t.bossId));
     assert.ok(t.measured && t.measured.trials >= 10000, `sin medir: ${t.bossId}`);
     assert.ok(t.search && t.search.trials >= 20000, `sin buscar: ${t.bossId}`);
+    assert.equal(t.measured.acts?.win.length, ACTS.length, `sin tiempo: ${t.bossId}`);
+    // El rápido, si lo hay, es legal, está medido y ahorra tiempo.
+    if (t.fast) {
+      const f = fastOf(t);
+      assert.deepEqual(teamIssues(bestTeamMembers(f), t.bossId, dex), [], `rápido: ${t.bossId}`);
+      assert.equal(f.measured!.trials, t.measured.trials);
+      assert.ok(teamTime(f.measured!, 3)!.perWin < teamTime(t.measured, 3)!.perWin * 0.94, `no es más rápido: ${t.bossId}`);
+    }
     // Sustitutos: legales, medidos con las tiradas de la web y a menos de medio punto si se dice «casi igual».
     assert.equal(t.subs?.slots.length, 6, `sin sustitutos: ${t.bossId}`);
     assert.equal(t.subs!.trials, t.measured.trials);

@@ -38,6 +38,7 @@ export function emptyRun(trials: number, size: number): RunStats {
   return {
     trials: 0, wins: 0, damage: 0, rounds: 0, lossBins: Array(10).fill(0),
     winBits: new Uint8Array(trials), members: Array.from({ length: size }, emptyMember),
+    acts: null,
   };
 }
 export function mergeRun(into: RunStats, part: RunStats, offset: number): void {
@@ -46,6 +47,7 @@ export function mergeRun(into: RunStats, part: RunStats, offset: number): void {
   into.damage += part.damage;
   into.rounds += part.rounds;
   part.lossBins.forEach((n, i) => { into.lossBins[i] += n; });
+  if (part.acts) into.acts = into.acts ? into.acts.map((row, i) => row.map((n, k) => n + part.acts![i][k])) as [number[], number[]] : part.acts;
   into.winBits.set(part.winBits, offset);
   part.members.forEach((m, i) => {
     for (const key of Object.keys(m) as (keyof typeof m)[]) into.members[i][key] += m[key];

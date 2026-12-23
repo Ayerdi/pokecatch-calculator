@@ -52,6 +52,7 @@ async function desktop() {
   await settled(page);
   const champion = await rateOf(page);
   assert.ok(champion > 88, `equipo de prueba ${champion}`);
+  assert.match(await page.locator('.facts').innerText(), /Tiempo en ganar, a ×3\s+\d+ min/);
   await shot(page, 'escritorio');
   step(`equipo de prueba con 10.000 tiradas: ${champion} %`);
 
@@ -471,6 +472,24 @@ async function pc() {
   await shot(calc, 'mejores-con-los-mios', false);
   await calc.getByLabel('Solo los que puedo montar').check();
   const row = calc.locator('.best-list > li', { has: calc.getByRole('heading', { name: 'Mega Latias', exact: true }) });
+  // El rápido es otro equipo, y la cifra de la lista es la que sale al cargarlo.
+  await calc.getByLabel('Solo los que puedo montar').uncheck();
+  await calc.getByRole('button', { name: 'Más rápido' }).click();
+  assert.match(await row.innerText(), /por victoria, a ×3\s+.* menos que el más seguro/);
+  const quick = await row.locator('.best-rate b').innerText();
+  await shot(calc, 'mas-rapidos', false);
+  await calc.setViewportSize({ width: 390, height: 844 });
+  await noOverflow(calc, 'más rápidos');
+  await shot(calc, 'movil-mas-rapidos', false);
+  await calc.setViewportSize({ width: 1360, height: 900 });
+  await row.getByRole('button', { name: 'Cargar el equipo contra Mega Latias' }).click();
+  await settled(calc);
+  assert.equal(await calc.locator('.big-rate').innerText(), quick);
+  assert.match(await calc.locator('.result').innerText(), /Contando los que pierdes/);
+  step(`el más rápido contra Mega Latias: ${quick}`);
+  await calc.goto(`${URL_}#/equipos`);
+  await calc.getByRole('button', { name: 'Más seguro' }).click();
+  await calc.getByLabel('Solo los que puedo montar').check();
   assert.match(await row.innerText(), /Los tienes todos/);
   await row.getByRole('button', { name: 'Cargar con los tuyos contra Mega Latias' }).click();
   await settled(calc);

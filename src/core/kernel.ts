@@ -2,6 +2,7 @@
 // Las reglas salen del motor en JS: aquí solo se calcula por adelantado lo que no cambia durante la pelea.
 import { cappedMoveChance, cappedSecondaryChance, immuneTo } from '../engine/status-rules.mjs';
 import { weatherDamageMult } from '../engine/weather-rules.mjs';
+import { ACTS } from './clock.ts';
 import { emptyRun } from './stats.ts';
 import type { Game, RunStats } from './types.ts';
 
@@ -192,7 +193,7 @@ export function createKernel(module: WebAssembly.Module, game: Game, E: any) {
       wasm.run(from + done, n, done ? 0 : 1);
       out.winBits.set(new Uint8Array(wasm.memory.buffer, wasm.bits(), n), done);
     }
-    const o = new Float64Array(wasm.memory.buffer, wasm.output(), 13 + 6 * 7);
+    const o = new Float64Array(wasm.memory.buffer, wasm.output(), 13 + 6 * 7 + 2 * ACTS.length);
     out.trials = trials;
     [out.wins, out.damage, out.rounds] = o;
     out.lossBins = [...o.subarray(3, 13)];
@@ -200,6 +201,8 @@ export function createKernel(module: WebAssembly.Module, game: Game, E: any) {
       const [physical, special, dot, confusion, taken, blocked, survived] = o.subarray(13 + i * 7);
       Object.assign(m, { physical, special, dot, confusion, taken, blocked, survived, dealt: physical + special + dot + confusion });
     });
+    const acts = 13 + 6 * 7;
+    out.acts = [[...o.subarray(acts, acts + ACTS.length)], [...o.subarray(acts + ACTS.length, acts + 2 * ACTS.length)]];
     return out;
   }
   return { run };

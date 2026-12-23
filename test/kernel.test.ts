@@ -2,7 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createEngine } from '../src/engine/engine-core.mjs';
+import { eliteBossProfile } from '../src/engine/elite-knobs.mjs';
 import { kernelModule } from '../scripts/kernel-file.ts';
+import { ACTS } from '../src/core/clock.ts';
 import { teamIssues } from '../src/core/legality.ts';
 import { ALL_NATURES } from '../src/core/natures.ts';
 import { bestTeamMembers, newMember } from '../src/core/share.ts';
@@ -51,6 +54,9 @@ test('mismos resultados que el motor en JS contra los 60 jefes', t => {
     const b = fast.run(team, c, from, 25);
     battles += 25;
     wins += a.wins;
+    // El motor en JS no cuenta las acciones. Su prueba va aparte.
+    assert.ok(b.acts && !a.acts);
+    b.acts = null;
     assert.deepEqual(b, a, `${boss.id} ${JSON.stringify(c)} ${JSON.stringify(team)} desde ${from}`);
   }
   t.diagnostic(`${battles} combates idénticos, ${wins} ganados`);
@@ -75,4 +81,32 @@ test('sin ataques que hagan efecto, usa Forcejeo y antes que eso el estado', () 
   assert.ok(hypno.physical > 0, 'Forcejeo hace daño');
   assert.equal(hypno.special, 0);
   assert.ok(hypno.dot / r.trials > 7000, `veneno: ${hypno.dot / r.trials}`);
+});
+
+test('las acciones que cuenta para el tiempo son las del combate', () => {
+  const E = createEngine(game);
+  const N = 40;
+  for (const t of best.filter((_, i) => i % 5 === 0)) {
+    const boss = game.bosses.find(b => b.id === t.bossId)!;
+    const { rank, power, options } = eliteBossProfile(boss.zone, 6, game.config);
+    const seen = { hits: 0, foe: 0, counter: 0, burst: 0 };
+    const team = bestTeamMembers(t).map(m => ({ ...m, nature: null }));
+    for (let i = 0; i < N; i++) {
+      const foe = E.unit(boss.id, options);
+      foe.rageMax = game.config.legendZone.RAGE;
+      const events: any[] = [];
+      const units = team.map(m => E.unit(m.id, { level: 100, shiny: m.shiny, shinyBonus: m.bonus, rank: E.combatRank(5, { kind: 'elite', eliteTier: rank }), zone: true }));
+      const r = E.battle(units, [foe], {
+        kind: 'elite', slots: 6, enemyPower: power, eliteTier: rank, burstMove: boss.zone.burst, counterMove: boss.zone.counter,
+        weather: boss.zone.weather, night: false, trackDamage: true, events, rng: E.mulberry32(1 + i * 104729),
+      });
+      seen.hits += r.damage.allies.reduce((a: number, u: any) => a + u.actions, 0);
+      seen.foe += r.damage.foes[0].actions;
+      seen.counter += events.filter(e => e.counter).length;
+      seen.burst += events.filter(e => e.reset).length;
+    }
+    const { acts } = fast.run(team, { bossId: t.bossId, stage: 6, phase: 'day', weather: 'zone' }, 0, N, false);
+    const n = (...keys: (typeof ACTS)[number][]) => keys.reduce((a, k) => a + acts![0][ACTS.indexOf(k)] + acts![1][ACTS.indexOf(k)], 0);
+    assert.deepEqual({ hits: n('hit', 'miss', 'give'), foe: n('foeHit', 'foeMiss'), counter: n('counter'), burst: n('burst') }, seen, `${t.bossId}`);
+  }
 });

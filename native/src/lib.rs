@@ -93,7 +93,20 @@ pub struct Output {
     rounds: f64,
     loss: [f64; 10],
     roles: [[f64; 7]; 6], // físico, especial, veneno y quemadura, confusión, recibido, turnos, en pie
+    acts: [[f64; ACTS]; 2], // acciones de cada tipo, en los combates perdidos y en los ganados
 }
+/// Tipos de acción. Cada uno tarda lo suyo en el juego: `src/core/clock.ts` pone los milisegundos.
+const ACTS: usize = 10;
+const HIT: usize = 0;
+const MISS: usize = 1;
+const GIVE: usize = 2;
+const FOE_HIT: usize = 3;
+const FOE_MISS: usize = 4;
+const STUCK: usize = 5;
+const COUNTER: usize = 6;
+const BURST: usize = 7;
+const TICK: usize = 8;
+const FALL: usize = 9;
 
 const MOVE0: Move = Move { kind: 0.0, acc: 0.0, chance: 0.0, status: 0.0, hits: 0.0, special: 0.0, listed: 0.0, pre: [[0.0; 9]; 3] };
 const TABLE0: Table = Table {
@@ -110,7 +123,7 @@ static mut INPUT: Input = Input {
     out: [TABLE0; 6],
     back: [TABLE0; 6],
 };
-static mut OUTPUT: Output = Output { wins: 0.0, damage: 0.0, rounds: 0.0, loss: [0.0; 10], roles: [[0.0; 7]; 6] };
+static mut OUTPUT: Output = Output { wins: 0.0, damage: 0.0, rounds: 0.0, loss: [0.0; 10], roles: [[0.0; 7]; 6], acts: [[0.0; ACTS]; 2] };
 static mut WIN: [u8; BITS] = [0; BITS];
 
 #[no_mangle]
@@ -306,10 +319,10 @@ fn tick(u: &mut Unit, body: &Body, turns: f64) -> f64 {
 }
 
 /// Furia del jefe tras cada ataque que le hace daño.
-fn rage(boss: &mut Unit, allies: &mut [Unit; 6], input: &Input, rng: &mut Rng, taken: &mut [f64; 6]) {
+fn rage(boss: &mut Unit, allies: &mut [Unit; 6], input: &Input, rng: &mut Rng, taken: &mut [f64; 6], acts: &mut [f64; ACTS]) {
     let r = &input.rules;
     if boss.status == SLEEP || boss.status == FREEZE { return; }
-    if boss.status == PARA && rng.next() < r.para_block { return; }
+    if boss.status == PARA && rng.next() < r.para_block { acts[STUCK] += 1.0; return; }
     let mut alive = [0usize; 6];
     let mut n = 0;
     for (i, a) in allies.iter().enumerate() { if a.hp > 0.0 { alive[n] = i; n += 1; } }
@@ -317,6 +330,7 @@ fn rage(boss: &mut Unit, allies: &mut [Unit; 6], input: &Input, rng: &mut Rng, t
     if n == 0 { return; }
     if boss.rage >= r.rage as i32 {
         boss.rage = 0;
+        acts[BURST] += 1.0;
         for &i in &alive[..n] {
             let t = &input.back[i];
             let mut k = t.burst[class(boss.status, allies[i].status)] as i32;
@@ -335,6 +349,7 @@ fn rage(boss: &mut Unit, allies: &mut [Unit; 6], input: &Input, rng: &mut Rng, t
             let before = allies[i].hp;
             attack(boss, &mut allies[i], &input.bodies[i], false, &t.moves[k as usize], r.power * r.burst, 1.0, false, rng, r);
             taken[i] += before - allies[i].hp;
+            if before > 0.0 && allies[i].hp <= 0.0 { acts[FALL] += 1.0; }
         }
     } else {
         let i = alive[(rng.next() * n as f64) as usize];
@@ -344,6 +359,8 @@ fn rage(boss: &mut Unit, allies: &mut [Unit; 6], input: &Input, rng: &mut Rng, t
             let before = allies[i].hp;
             attack(boss, &mut allies[i], &input.bodies[i], false, &t.moves[k as usize], r.power * r.counter, 1.0, false, rng, r);
             taken[i] += before - allies[i].hp;
+            acts[COUNTER] += 1.0;
+            if allies[i].hp <= 0.0 { acts[FALL] += 1.0; }
         }
     }
 }
@@ -364,7 +381,7 @@ fn order(queue: &mut [(f64, u8)], rng: &mut Rng) {
     }
 }
 
-fn battle(input: &Input, rng: &mut Rng, roles: &mut [[f64; 7]; 6]) -> (bool, i32, f64) {
+fn battle(input: &Input, rng: &mut Rng, roles: &mut [[f64; 7]; 6], acts: &mut [f64; ACTS]) -> (bool, i32, f64) {
     let r = &input.rules;
     let mut allies = [Unit::default(); 6];
     for (a, b) in allies.iter_mut().zip(&input.bodies) { a.hp = b.max; }
@@ -390,8 +407,11 @@ fn battle(input: &Input, rng: &mut Rng, roles: &mut [[f64; 7]; 6]) -> (bool, i32
             let i = who as usize;
             if i < 6 {
                 if allies[i].hp <= 0.0 { continue; }
-                if blocked(&mut allies[i], &input.bodies[i], false, rng, r) == 0 {
-                    if boss.hp <= 0.0 { break; }
+                let over = boss.hp <= 0.0;
+                if blocked(&mut allies[i], &input.bodies[i], false, rng, r) != 0 {
+                    if !over { acts[STUCK] += 1.0; }
+                } else {
+                    if over { break; }
                     let t = &input.out[i];
                     let k = choose(t, &allies[i], &boss, body, rng, r);
                     if k >= 0 {
@@ -400,17 +420,25 @@ fn battle(input: &Input, rng: &mut Rng, roles: &mut [[f64; 7]; 6]) -> (bool, i32
                         let (_, left) = attack(&mut allies[i], &mut boss, body, true, m, 1.0, r.resist, true, rng, r);
                         if left == CONFUSION { confused_by = i; } else if left != 0 { status_by = (left, i); }
                         let dealt = before - boss.hp;
+                        acts[if dealt > 0.0 { HIT } else if left != 0 { GIVE } else { MISS }] += 1.0;
                         if dealt > 0.0 {
                             roles[i][m.special as usize] += dealt;
-                            if boss.hp > 0.0 { rage(&mut boss, &mut allies, input, rng, &mut taken); }
+                            if boss.hp > 0.0 { rage(&mut boss, &mut allies, input, rng, &mut taken, acts); }
                         }
                     }
                 }
-                if allies[i].hp > 0.0 { tick(&mut allies[i], &input.bodies[i], r.dot_ally); }
+                if allies[i].hp > 0.0 {
+                    let dot = tick(&mut allies[i], &input.bodies[i], r.dot_ally);
+                    if boss.hp > 0.0 {
+                        if dot > 0.0 { acts[TICK] += 1.0; }
+                        if allies[i].hp <= 0.0 { acts[FALL] += 1.0; }
+                    }
+                }
             } else {
                 if boss.hp <= 0.0 { continue; }
                 let before = boss.hp;
                 let stop = blocked(&mut boss, body, true, rng, r);
+                if stop != 0 { acts[STUCK] += 1.0; }
                 if stop == CONFUSION {
                     roles[confused_by][3] += before - boss.hp;
                 } else if stop != 0 {
@@ -427,11 +455,14 @@ fn battle(input: &Input, rng: &mut Rng, roles: &mut [[f64; 7]; 6]) -> (bool, i32
                         let before = allies[j].hp;
                         attack(&mut boss, &mut allies[j], &input.bodies[j], false, &t.moves[k as usize], r.power, 1.0, true, rng, r);
                         taken[j] += before - allies[j].hp;
+                        acts[if allies[j].hp < before { FOE_HIT } else { FOE_MISS }] += 1.0;
+                        if allies[j].hp <= 0.0 { acts[FALL] += 1.0; }
                     }
                 }
                 if boss.hp > 0.0 {
                     let status = boss.status;
                     let dot = tick(&mut boss, body, r.dot_boss);
+                    if dot > 0.0 { acts[TICK] += 1.0; }
                     if dot > 0.0 && status_by.0 == status { roles[status_by.1][2] += dot; }
                 }
             }
@@ -450,12 +481,14 @@ fn battle(input: &Input, rng: &mut Rng, roles: &mut [[f64; 7]; 6]) -> (bool, i32
 #[no_mangle]
 pub extern "C" fn run(from: f64, trials: usize, reset: u32) {
     let (input, out, win) = unsafe { (&INPUT, &mut OUTPUT, &mut WIN) };
-    if reset != 0 { *out = Output { wins: 0.0, damage: 0.0, rounds: 0.0, loss: [0.0; 10], roles: [[0.0; 7]; 6] }; }
+    if reset != 0 { *out = Output { wins: 0.0, damage: 0.0, rounds: 0.0, loss: [0.0; 10], roles: [[0.0; 7]; 6], acts: [[0.0; ACTS]; 2] }; }
     let max = input.bodies[6].max;
     for i in 0..trials.min(BITS) {
         let seed = 1.0 + (from + i as f64) * 104729.0;
         let mut rng = Rng((seed % 4294967296.0) as u32);
-        let (won, rounds, hp) = battle(input, &mut rng, &mut out.roles);
+        let mut acts = [0.0; ACTS];
+        let (won, rounds, hp) = battle(input, &mut rng, &mut out.roles, &mut acts);
+        for (sum, n) in out.acts[won as usize].iter_mut().zip(acts) { *sum += n; }
         let left = hp / max;
         out.damage += 1.0 - left;
         out.rounds += rounds as f64;

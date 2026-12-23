@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { clock, teamTime } from '../core/clock.ts';
 import type { Dex } from '../core/legality.ts';
 import { bestTeamMembers } from '../core/share.ts';
 import { num, rate, wilson } from '../core/stats.ts';
+import { fastOf } from '../core/subs.ts';
 import type { Owned } from '../core/owned.ts';
 import type { BestTeam, Game, Sub } from '../core/types.ts';
 import { Art, Types } from './art.tsx';
@@ -53,9 +55,15 @@ function Subs({ t, dex, boss, own, onLoad }: { t: BestTeam; dex: Dex; boss: stri
   );
 }
 
-export function BestTeams({ game, dex, teams, own, onLoad }: {
-  game: Game; dex: Dex; teams: BestTeam[]; own: Owned | null; onLoad: OnLoad;
+const GOALS = [['safe', 'Más seguro'], ['fast', 'Más rápido']] as const;
+export type Goal = (typeof GOALS)[number][0];
+
+export function BestTeams({ game, dex, teams: all, own, goal, onGoal, onLoad }: {
+  game: Game; dex: Dex; teams: BestTeam[]; own: Owned | null; goal: Goal; onGoal: (g: Goal) => void; onLoad: OnLoad;
 }) {
+  const fast = goal === 'fast';
+  const teams = fast ? all.map(fastOf) : all;
+  const perWin = (t: BestTeam) => teamTime(t.measured!, 3)?.perWin ?? 0;
   const [filter, setFilter] = useState<'all' | 'mega' | 'elite'>('all');
   const [query, setQuery] = useState('');
   const [order, setOrder] = useState<'hard' | 'dex'>('hard');
@@ -68,7 +76,7 @@ export function BestTeams({ game, dex, teams, own, onLoad }: {
     .filter(r => !own || !ready || owned(r.t) === 6)
     .filter(r => filter === 'all' || r.boss.set === filter)
     .filter(r => fold(`${r.s.name} ${r.boss.place} ${r.t.team.map(id => dex.get(id)!.name).join(' ')}`).includes(fold(query.trim())))
-    .sort((a, b) => (order === 'hard' ? a.p - b.p || b.t.measured!.rounds - a.t.measured!.rounds : a.s.num - b.s.num || a.s.id - b.s.id));
+    .sort((a, b) => (order === 'hard' ? fast ? perWin(b.t) - perWin(a.t) : a.p - b.p || b.t.measured!.rounds - a.t.measured!.rounds : a.s.num - b.s.num || a.s.id - b.s.id));
   return (
     <main className="page" id="main">
       <header className="page-head">
@@ -77,11 +85,19 @@ export function BestTeams({ game, dex, teams, own, onLoad }: {
           El mejor equipo que ha encontrado la calculadora para cada uno de los {teams.length} jefes, con la naturaleza de cada Pokémon incluida.
           Todos van shiny +10 % y de rango 5. En total ha probado {num(tried / 1e6, 1)} millones de equipos.
         </p>
-        <p>
+        {fast ? <p>En {all.filter(t => t.fast).length} de los {all.length} hay uno claramente más rápido que el más seguro. En los demás verás el más seguro, porque la diferencia es demasiado pequeña.</p> : <p>
           {sure} de {teams.length} ganan más del 99,9 %: ahí ya no queda margen que buscar. En los demás no se puede asegurar que no exista otro mejor,
           porque son demasiadas combinaciones para probarlas todas.
-        </p>
+        </p>}
       </header>
+      <div className="best-goal">
+        <div className="segmented" role="group" aria-label="Qué equipo prefieres">
+          {GOALS.map(([k, label]) => <button key={k} type="button" aria-pressed={goal === k} onClick={() => onGoal(k)}>{label}</button>)}
+        </div>
+        <p>{fast
+          ? 'El que menos tiempo te cuesta por victoria, contando los combates que pierdes. Suele ganar algo menos.'
+          : 'El que gana más veces. Entre los que ganan siempre, el que lo hace en menos rondas.'}</p>
+      </div>
       <div className="best-tools">
         <input className="search" type="search" placeholder="Jefe, zona o Pokémon del equipo" aria-label="Buscar" value={query} onChange={e => setQuery(e.target.value)} />
         <div className="segmented" role="group" aria-label="Tipo de jefe">
@@ -90,7 +106,7 @@ export function BestTeams({ game, dex, teams, own, onLoad }: {
         {own && <label className="check"><input type="checkbox" checked={ready} onChange={e => setReady(e.target.checked)} />Solo los que puedo montar</label>}
         <label className="inline-field">Orden
           <select value={order} onChange={e => setOrder(e.target.value as 'hard' | 'dex')}>
-            <option value="hard">Más difíciles primero</option><option value="dex">Número de Pokédex</option>
+            <option value="hard">{fast ? 'Más lentos primero' : 'Más difíciles primero'}</option><option value="dex">Número de Pokédex</option>
           </select>
         </label>
       </div>
@@ -98,6 +114,9 @@ export function BestTeams({ game, dex, teams, own, onLoad }: {
       <ul className="best-list">
         {shown.map(({ t, boss, s, p }) => {
           const m = t.measured!;
+          const time = teamTime(m, 3);
+          const safe = all.find(x => x.bossId === t.bossId)!;
+          const saved = fast && safe.fast ? teamTime(safe.measured!, 3)!.perWin - time!.perWin : 0;
           const ci = wilson(m.wins, m.trials);
           return (
             <li key={t.bossId}>
@@ -112,7 +131,8 @@ export function BestTeams({ game, dex, teams, own, onLoad }: {
               </div>
               <div className="best-source">
                 {own && <small className="best-owned">{owned(t) === 6 ? 'Los tienes todos' : `Tienes ${owned(t)} de 6`}</small>}
-                {t.search && <small>{num(m.rounds, 1)} rondas de media</small>}
+                {time ? <small className="best-time"><b>{clock(time.perWin)}</b> por victoria, a ×3</small> : t.search && <small>{num(m.rounds, 1)} rondas de media</small>}
+                {fast && <small>{saved ? `${clock(saved)} menos que el más seguro` : 'El más seguro ya es rápido'}</small>}
                 {t.search && <small>{num(t.search.candidates)} equipos probados</small>}
               </div>
               <div className="best-actions">

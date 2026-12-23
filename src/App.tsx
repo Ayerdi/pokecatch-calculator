@@ -9,7 +9,7 @@ import { num } from './core/stats.ts';
 import { variantOf, withSub } from './core/subs.ts';
 import type { BestTeam, Conditions, Game, Member, Meta, Phase, RunStats, Slot, Sub } from './core/types.ts';
 import { Art, Types } from './ui/art.tsx';
-import { BestTeams } from './ui/BestTeams.tsx';
+import { BestTeams, type Goal } from './ui/BestTeams.tsx';
 import { Changelog, VERSION } from './ui/Changelog.tsx';
 import { Compare, Library, type SavedTeam } from './ui/Extras.tsx';
 import { MyPc } from './ui/MyPc.tsx';
@@ -206,6 +206,7 @@ function App({ game, meta, best, dex }: Data) {
     try { localStorage.setItem('pcc.theme', next); } catch { /* da igual */ }
     setTheme(next);
   };
+  const [goal, setGoal] = useState<Goal>('safe');
   const [outdated, setOutdated] = useState(false);
   useEffect(() => { void liveBuild().then(build => setOutdated(!!build && build !== meta.gameBuild)); }, [meta]);
   const posterInput = useMemo(() => outcome && ({
@@ -233,7 +234,7 @@ function App({ game, meta, best, dex }: Data) {
       </header>
 
       {outdated && <p className="notice" role="status">El juego se ha actualizado después de {meta.gameVersion}, la última versión que hemos revisado. Si ha cambiado algo del combate, estas cifras pueden no cuadrar.</p>}
-      {route === 'equipos' && <BestTeams game={game} dex={dex} teams={best} own={own} onLoad={loadBest} />}
+      {route === 'equipos' && <BestTeams game={game} dex={dex} teams={best} own={own} goal={goal} onGoal={setGoal} onLoad={loadBest} />}
       {route === 'pc' && <MyPc game={game} dex={dex} box={box} onImport={importSave} onForget={forget} bossId={boss.id}
         onSearch={bossId => {
           const next = { ...state, conditions: { ...conditions, bossId, stage: 6, weather: 'zone' } };

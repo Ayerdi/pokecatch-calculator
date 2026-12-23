@@ -64,6 +64,8 @@ export interface RunStats {
   lossBins: number[];
   winBits: Uint8Array;
   members: MemberStats[];
+  /** Acciones de cada tipo en los combates perdidos y en los ganados (`clock.ts`). null con el motor en JS, que no las cuenta. */
+  acts: [number[], number[]] | null;
 }
 /** Un sustituto, con las victorias del equipo entero al ponerlo. */
 export interface Sub { id: number; nature: Nature | null; wins: number }
@@ -71,9 +73,11 @@ export interface Sub { id: number; nature: Nature | null; wins: number }
 export interface SubSlot { close: boolean; options: Sub[] }
 export interface BestTeam {
   bossId: number; team: number[];
-  measured: { wins: number; trials: number; damage: number; rounds: number } | null;
+  measured: { wins: number; trials: number; damage: number; rounds: number; /** Acciones de cada tipo por victoria: las de los combates ganados y las de todos. */ acts?: { win: number[]; all: number[] } } | null;
   /** Cómo se encontró: tiradas de validación nuevas, equipos probados y puntos de partida. null si viene del Lab sin buscar. */
   search: { trials: number; wins: number; damage: number; rounds: number; candidates: number; battles: number; starts: number } | null;
+  /** El que menos tiempo cuesta por victoria, contando las derrotas. null si no ahorra al menos un 8 % (`FASTER`). */
+  fast?: Pick<BestTeam, 'team' | 'natures' | 'measured' | 'search'> | null;
   /** Sin ellas, el equipo es de naturaleza neutra. */
   natures?: (Nature | null)[] | null;
   /** Sustitutos de cada miembro, cambiando solo ese, con las mismas tiradas que `measured`. */

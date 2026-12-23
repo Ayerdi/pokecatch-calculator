@@ -10,7 +10,7 @@ Monta un equipo de seis, elige jefe y mira cuántas veces gana. Simula el combat
 
 - **60 jefes:** los 52 de Élite (etapas I a VI ✦) y las 8 incursiones Mega, con sus PS, daño, clima y furia reales.
 - **Equipo a tu medida:** shiny y Shinydex (0 a 20 %) por Pokémon, rango, naturaleza y movimientos vetados. Avisa si el equipo no es legal.
-- **Resultado:** porcentaje de victorias con IC95 de Wilson, daño medio, rondas y lo que aporta cada Pokémon. 1.000, 10.000 o 100.000 combates, con progreso y cancelación.
+- **Resultado:** porcentaje de victorias con IC95 de Wilson, daño medio, rondas, tiempo medio en ganar y lo que aporta cada Pokémon. 1.000, 10.000 o 100.000 combates, con progreso y cancelación.
 - **Qué cambio te ayuda más:** prueba todas las sustituciones legales de un Pokémon y te da las ocho mejores, con la naturaleza que mejor le va al que entra. «Recomiéndame un cambio», junto al resultado, mira los seis huecos y te dice a quién quitar, a quién meter y cuánto subes.
 - **Qué naturaleza le va a cada uno:** ajusta las del equipo entero y puede respetar las que ya hayas puesto.
 - **Comparar:** fija un equipo como referencia y mide la diferencia con las mismas tiradas.
@@ -122,6 +122,7 @@ La web lee la versión que sirve el juego y avisa si va por delante de `meta.jso
 ```bash
 npm run data:import -- /ruta/a/pokecacth --version=v0.6.311 --build=3d4b31f6fd
 npm run data:search -- --workers=6   # busca los equipos; se puede cortar y reanudar
+npm run data:search -- --goal=fast --workers=6   # lo mismo, pero el que menos tiempo cuesta por victoria
 npm run data:publish-best
 npm run data:measure -- 10000 4      # combates por equipo e hilos
 npm run data:subs -- --workers=6     # sustitutos de cada Pokémon; se puede cortar y reanudar

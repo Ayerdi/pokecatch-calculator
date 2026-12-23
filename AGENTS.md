@@ -18,6 +18,7 @@ El método y el proceso de búsqueda están en `README.md`. Aquí va lo que hay 
 | Qué | Dónde |
 |---|---|
 | Simular un equipo, elegir motor | `src/core/simulator.ts`, `src/core/kernel.ts` |
+| Tiempo de los combates (milisegundos por acción, cronometrados en el juego) | `src/core/clock.ts` |
 | Reparto entre workers y cancelación | `src/core/pool.ts`, `src/core/worker.ts` |
 | Cambios y naturalezas recomendados | `src/core/search.ts`, `src/core/swaps.ts`, `src/core/natures.ts` |
 | Mejor equipo con los tuyos y a quién subir | `src/core/my-team.ts`, `src/core/owned.ts` |

@@ -2,6 +2,11 @@
 
 Lo que cambia para quien usa la calculadora. La web enseña este mismo archivo en «Novedades».
 
+## 1.11 · 24 de diciembre de 2026
+
+- **Cuánto tardas en ganar:** al simular te dice el tiempo medio de un combate ganado, a ×3 y a ×1. Si pierdes a menudo, también cuánto te cuesta cada victoria contando los intentos fallidos. En «Mejores equipos» sale el de cada uno.
+- **Más seguro o más rápido:** en «Mejores equipos» eliges entre el que gana más veces y el que menos tiempo te cuesta por victoria.
+
 ## 1.10 · 23 de diciembre de 2026
 
 - **Forcejeo:** si vetas todos los ataques que le hacen efecto al jefe, tu Pokémon usa Forcejeo y pone estados siempre que puede, igual que en el juego. Antes se quedaba quieto y el porcentaje salía demasiado bajo. Los equipos recomendados no cambian.

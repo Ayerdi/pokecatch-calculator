@@ -8,6 +8,9 @@ export const CLOSE = 0.005;
 export const withSub = (t: BestTeam, slot: number, sub: Sub): Member[] =>
   bestTeamMembers(t).map((m, i) => (i === slot ? { ...newMember(sub.id), nature: sub.nature } : m));
 
+/** El equipo más rápido contra ese jefe, o el más seguro si no hay otro que ahorre tiempo. */
+export const fastOf = (t: BestTeam): BestTeam => (t.fast ? { bossId: t.bossId, ...t.fast, subs: null } : t);
+
 /** Si el equipo es el recomendado con uno de sus sustitutos, dice cuál. */
 export function variantOf(t: BestTeam | undefined, team: (Member | null)[]): { slot: number; sub: Sub } | null {
   if (!t?.subs) return null;
