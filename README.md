@@ -31,7 +31,7 @@ Contra Groudon primal, de día y con sol:
 
 Con 27 equipos más contra 17 jefes, el código del juego ganó el 48,7 % de 7.856 combates y este motor da el 48,5 %. Ninguno se desvía más de lo que permite el azar. Quince de esos equipos están en `test/fixtures/juego.json`, y `test/rules.test.ts` repite la comparación en cada cambio.
 
-Con menos de seis se probaron ocho equipos de tres, cuatro y cinco: 27,0 % en 11.829 combates con el código del juego y 26,7 % aquí. También están en ese archivo.
+Con menos de seis se probaron ocho equipos de tres, cuatro y cinco: 27,0 % en 11.829 combates con el código del juego y 26,7 % aquí. También están en ese archivo. Contra los 12 jefes que merodean o llevan módulo, 41,2 % en 8.087 combates y 41,4 % aquí.
 
 ### Dos motores, el mismo combate
 

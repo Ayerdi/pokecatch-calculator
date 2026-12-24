@@ -5,6 +5,7 @@ Lo que cambia para quien usa la calculadora. La web enseña este mismo archivo e
 ## 1.18 · 24 de diciembre de 2026
 
 - **Raikou, Entei y Suicune, y nueve más:** faltaban los legendarios que merodean. Ya están los tres perros, Latias, Latios, Mesprit, Tornadus y Thundurus, y también las cuatro formas de Genesect con módulo, que solo se pelean en Élite VI. Cada uno tiene su equipo recomendado. Ahora son 75 jefes, cotejados uno a uno con el código del juego.
+- **Al día con PokéCatch v0.6.32:** la actualización del juego no cambia nada del combate.
 
 ## 1.17 · 24 de diciembre de 2026
 
