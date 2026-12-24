@@ -128,7 +128,7 @@ async function pick() {
   const page = await open('', {});
   await settled(page);
   const change = async (name: string) => {
-    await page.getByRole('button', { name: 'Elegir entre los 63 jefes' }).click();
+    await page.getByRole('button', { name: 'Elegir entre los 75 jefes' }).click();
     await page.getByLabel('Buscar jefe').fill(name);
     await page.keyboard.press('Enter');
     await page.waitForFunction(n => document.querySelector('h1')?.textContent === n, name);
@@ -155,6 +155,16 @@ async function pick() {
   assert.equal(await page.locator('.big-rate').innerText(), direct);
   assert.equal(await page.locator('.advised').count(), 0);
   step(`elegir jefe da el recomendado simulado: ${direct}`);
+  // Los que merodean tienen sus seis etapas. Genesect con módulo solo sale en la VI.
+  for (const [name, stages] of [['Raikou', 6], ['Entei', 6], ['Suicune', 6], ['Genesect (Módulo Aqua)', 0]] as const) {
+    await change(name);
+    await settled(page);
+    assert.equal(await page.getByLabel('Etapa').locator('option').count(), stages, name);
+    assert.ok(await rateOf(page) > 99, name);
+    await noOverflow(page, name);
+  }
+  await shot(page, 'genesect-modulo', false);
+  step('Raikou, Entei, Suicune y Genesect con módulo');
   // Deoxys: si no es la forma de esta semana, dice cuál sale y lleva a ella.
   const out = formOfWeek([386, 38601, 38602, 38603], Date.now());
   await change(out === 38601 ? 'Deoxys (Defensa)' : 'Deoxys (Ataque)');
@@ -196,7 +206,7 @@ async function editing() {
   await page.keyboard.press('Escape');
   assert.match(page.url(), /462\.gea/);
   await shot(page, 'escritorio-oscuro');
-  await page.getByRole('button', { name: 'Elegir entre los 63 jefes' }).click();
+  await page.getByRole('button', { name: 'Elegir entre los 75 jefes' }).click();
   await shot(page, 'jefes', false);
   await page.keyboard.type('mega lati');
   await page.keyboard.press('Enter');
@@ -207,7 +217,7 @@ async function editing() {
 
 async function library() {
   const page = await open('#/equipos', { viewport: { width: 1360, height: 900 }, colorScheme: 'light' });
-  assert.equal(await page.locator('.best-list > li').count(), 63);
+  assert.equal(await page.locator('.best-list > li').count(), 75);
   await shot(page, 'mejores', false);
   await page.getByRole('button', { name: 'Incursiones Mega' }).click();
   assert.equal(await page.locator('.best-list > li').count(), 8);
@@ -355,7 +365,7 @@ async function advice() {
   await page.context().close();
 }
 
-/** En un equipo publicado, los botones no pueden encontrar nada mejor. `npm run data:check-best` lo mira en los 63. */
+/** En un equipo publicado, los botones no pueden encontrar nada mejor. `npm run data:check-best` lo mira en los 75. */
 async function published() {
   const page = await open('#/equipos', { viewport: { width: 1360, height: 900 }, colorScheme: 'light' });
   const names = (await page.locator('.best-list h2').allInnerTexts()).slice(0, 4);
@@ -401,7 +411,7 @@ async function subs() {
     const page = await open('#/equipos', { viewport: size, colorScheme: 'light' });
     const row = page.locator('.best-list > li', { has: page.getByRole('heading', { name: 'Mega Latias', exact: true }) });
     const listed = await row.locator('.best-rate b').innerText();
-    assert.equal(await page.locator('.subs summary').count(), 63);
+    assert.equal(await page.locator('.subs summary').count(), 75);
     assert.equal(await page.locator('.subs li').count(), 0);
     await row.locator('summary').click();
     assert.equal(await row.locator('.subs li').count(), 6);

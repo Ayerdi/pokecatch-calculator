@@ -49,6 +49,13 @@ test('el enlace conserva el estado completo', () => {
   assert.deepEqual(decodeState(encodeState(state, game), game, ['zone', 'rain']), state);
 });
 
+test('están los que merodean y las formas de Genesect, que solo se pelean en la VI', () => {
+  const ids = new Set(game.bosses.map(b => b.id));
+  for (const id of [243, 244, 245, 380, 381, 481, 641, 642, 64901, 64902, 64903, 64904]) assert.ok(ids.has(id), String(id));
+  const stage = (id: number) => decodeState(`jefe=${id}&etapa=2`, game, ['zone'])!.conditions.stage;
+  assert.deepEqual([stage(244), stage(64901), stage(73831)], [2, 6, 6]);
+});
+
 test('un enlace roto no rompe nada', () => {
   assert.equal(decodeState('jefe=1&equipo=1', game, []), null);
   const s = decodeState('jefe=73831&equipo=999999,80.s99.r9.gaa.xabc&etapa=2&clima=lava', game, ['zone'])!;
@@ -84,7 +91,7 @@ test('tiempo medio en ganar', () => {
 test('los equipos publicados son legales y están medidos con este motor', () => {
   const { teams, engineSha256 } = read('best-teams.json') as { teams: BestTeam[]; engineSha256: string };
   assert.equal(engineSha256, read('meta.json').engineSha256);
-  assert.equal(teams.length, 63);
+  assert.equal(teams.length, 75);
   for (const t of teams) {
     assert.deepEqual(teamIssues(team(...t.team), t.bossId, dex), [], String(t.bossId));
     assert.ok(t.measured && t.measured.trials >= 10000, `sin medir: ${t.bossId}`);

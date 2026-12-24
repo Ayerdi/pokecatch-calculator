@@ -5,7 +5,7 @@ import { isAbort, SimPool } from './core/pool.ts';
 import { bestTeamMembers, decodeState, encodeState, newMember, PHASES, membersOf, padTeam, type AppState } from './core/share.ts';
 import { readSave, type Box } from './core/save.ts';
 import { createSimulator } from './core/simulator.ts';
-import { formOfWeek, isOut } from './core/week.ts';
+import { formOfWeek, isOut, oneStage } from './core/week.ts';
 import { num, rate } from './core/stats.ts';
 import { fastOf, variantOf, withSub } from './core/subs.ts';
 import type { BestTeam, Boss, Conditions, Game, Member, Meta, Phase, RunStats, Slot, Sub } from './core/types.ts';
@@ -230,7 +230,7 @@ function App({ game, meta, best, dex }: Data) {
     const next = best.find(t => t.bossId === b.id);
     // Quien no ha tocado el equipo recibe el del nuevo jefe, ya simulado. El que se ha montado uno propio lo conserva.
     if (next && (untouched || variant || team.every(m => !m))) void loadBest(goal === 'fast' ? fastOf(next) : next, 'load');
-    else setConditions({ bossId: b.id, weather: 'zone', ...(b.set === 'mega' ? { stage: 6 } : {}) });
+    else setConditions({ bossId: b.id, weather: 'zone', ...(oneStage(b) ? { stage: 6 } : {}) });
   };
   const mods = modifiers(game, sheet.weather, conditions.phase);
   const colors = bossSpecies.types.map(t => game.types[t].color);
@@ -288,7 +288,7 @@ function App({ game, meta, best, dex }: Data) {
             <div className="plate-art"><Art species={bossSpecies} shiny={conditions.stage === 6} /></div>
           </section>
           <div className="conditions" role="group" aria-label="Condiciones del combate">
-            {boss.set === 'elite' && (
+            {!oneStage(boss) && (
               <label className="inline-field">Etapa
                 <select value={conditions.stage} onChange={e => setConditions({ stage: Number(e.target.value) })}>
                   {[6, 5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n === 6 ? 'VI ✦ (shiny)' : STAGE[n]}</option>)}

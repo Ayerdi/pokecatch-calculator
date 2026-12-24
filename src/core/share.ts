@@ -1,3 +1,4 @@
+import { oneStage } from './week.ts';
 import type { BestTeam, BoostStat, Conditions, Game, Member, Phase, Slot } from './types.ts';
 
 export interface AppState { conditions: Conditions; team: Slot[] }
@@ -84,7 +85,7 @@ export function decodeState(query: string, game: Game, weathers: readonly string
   return {
     conditions: {
       bossId, phase,
-      stage: boss.set === 'elite' && stage >= 1 && stage <= 6 && Number.isInteger(stage) ? stage : 6,
+      stage: !oneStage(boss) && stage >= 1 && stage <= 6 && Number.isInteger(stage) ? stage : 6,
       weather: weathers.includes(weather) ? weather : 'zone',
     },
     team,

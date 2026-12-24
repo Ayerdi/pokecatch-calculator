@@ -17,6 +17,7 @@ El método y el proceso de búsqueda están en `README.md`. Aquí va lo que hay 
    - Con menos de seis, cada golpe sube la furia del jefe 6 entre los que entraron (`RAGE_TEAM` en el juego).
 
    `npm run data:import` se niega a copiar un motor sin ellas. Con `--keep-engine` trae solo los datos. `test/rules.test.ts` prueba cada una.
+   Al Lab también le faltan 12 jefes: los que merodean (`LegendZones.ROAM_ZONES` en el juego) y las formas de Genesect con módulo (`chromaOf`, solo Élite VI). Están en `scripts/more-bosses.json` y `import-lab.ts` los añade. Si el juego cambia su `ELITE_ADJ` o `ELITE_CHROMA`, hay que cambiarlos ahí a mano.
 2. **Los dos motores dan lo mismo, tirada a tirada.** `native/src/lib.rs` replica el combate de JavaScript, incluido cuántos números al azar gasta y en qué orden. Si cambia una regla, cambian los dos, y se compila con `npm run build:kernel`. `kernel.wasm` va en el repositorio porque CI no lo compila.
 3. **No cambies las semillas** (`1 + i × 104729`). Las cifras publicadas, los enlaces y los tests dependen de ellas.
 4. **No escribas a mano `public/data/*.json`.** Salen de los scripts `data:*`. Si cambian el motor o `game.json`, las mediciones y búsquedas anteriores ya no valen.

@@ -8,7 +8,7 @@ Monta un equipo de hasta seis, elige jefe y mira cuántas veces gana. Simula el 
 
 ## Qué hace
 
-- **63 jefes:** los 52 de Élite (etapas I a VI ✦), Deoxys en sus cuatro formas, y las 8 incursiones Mega, con sus PS, daño, clima y furia reales.
+- **75 jefes:** los 60 de Élite (etapas I a VI ✦), con Deoxys en sus cuatro formas, los 4 Genesect con módulo (solo VI ✦) y las 8 incursiones Mega, con sus PS, daño, clima y furia reales.
 - **Equipo a tu medida:** shiny y Shinydex (0 a 20 %) por Pokémon, rango, naturaleza y movimientos vetados. Avisa si el equipo no es legal.
 - **Resultado:** porcentaje de victorias con IC95 de Wilson, daño medio, rondas, tiempo medio en ganar y lo que aporta cada Pokémon. 1.000, 10.000 o 100.000 combates, con progreso y cancelación.
 - **Qué cambio te ayuda más:** prueba todas las sustituciones legales de un Pokémon y te da las ocho mejores, con la naturaleza que mejor le va al que entra. «Recomiéndame un cambio», junto al resultado, mira los seis huecos y te dice a quién quitar, a quién meter y cuánto subes.
@@ -37,7 +37,7 @@ Con menos de seis se probaron ocho equipos de tres, cuatro y cinco: 27,0 % en 11
 
 Las reglas están en `src/engine/`, en JavaScript. Los combates se juegan con `native/src/lib.rs`, una copia en Rust compilada a WebAssembly (15 KB) que va unas 30 veces más rápida: unos 37.000 combates por segundo y núcleo frente a 1.200. `src/core/kernel.ts` le prepara las tablas de daño con las reglas de JavaScript, así que tipos, naturalezas o Shinydex no están escritos dos veces.
 
-`test/kernel.test.ts` juega miles de combates al azar contra los 63 jefes con los dos y exige que coincidan en todo: victorias, rondas, daño y reparto por Pokémon. Con `SEED=… TEAMS=…` se amplía. Si el navegador no puede con WebAssembly, la web usa el de JavaScript.
+`test/kernel.test.ts` juega miles de combates al azar contra los 75 jefes con los dos y exige que coincidan en todo: victorias, rondas, daño y reparto por Pokémon. Con `SEED=… TEAMS=…` se amplía. Si el navegador no puede con WebAssembly, la web usa el de JavaScript.
 
 Hay un detalle con los empates de velocidad: el juego los desempata al azar dentro de `sort`, y cada versión del navegador ordena a su manera. El núcleo sigue la de Chromium y Node actuales, y con él todos los navegadores dan la misma cifra.
 
@@ -65,14 +65,14 @@ Lo que no hace:
 
 ### Mejores equipos
 
-`npm run data:search` busca un equipo para cada uno de los 63 jefes, siempre shiny +10 %, rango 5, de día y con el clima de la zona:
+`npm run data:search` busca un equipo para cada uno de los 75 jefes, siempre shiny +10 %, rango 5, de día y con el clima de la zona:
 
 1. Sale del mejor equipo conocido y prueba todos los cambios legales de un hueco, cada uno con sus dos naturalezas más probables. También las 20 naturalezas de cada miembro y los cambios de orden. Es una eliminatoria: los que van peor caen pronto y los buenos juegan más combates.
 2. Acepta el mejor si gana con claridad en 12.000 combates nuevos, y vuelve a empezar desde él.
 3. Cuando ninguno mejora, prueba las 20 naturalezas en los 24 mejores cambios, y después unas 9.000 parejas de cambios y 2.000 parejas de naturalezas.
 4. Repite desde equipos nuevos sin la Mega ni el legendario ya explorados: una vez más si ya gana casi siempre, cinco si el jefe es difícil.
 5. Mide los finalistas en 100.000 combates que no se han usado para elegir.
-6. `npm run data:check-best` pulsa los botones de la calculadora en los 63 equipos. Si alguno propone algo mejor, ese equipo vuelve a la búsqueda desde ahí.
+6. `npm run data:check-best` pulsa los botones de la calculadora en los 75 equipos. Si alguno propone algo mejor, ese equipo vuelve a la búsqueda desde ahí.
 
 Con el equipo elegido, `npm run data:subs` busca sustitutos para cada miembro: todos los cambios legales de ese hueco en tres cribas (150, 400 y 800 combates, la última con las 20 naturalezas en 16 especies) 3.000 más para las diez mejores naturalezas de los 6 finalistas, 20.000 para las cuatro mejores de los 5 primeros y 50.000 combates nuevos con la elegida. Es «casi igual» si el equipo pierde menos de 0,5 puntos, tanto en esos 50.000 como en los 10.000 que enseña la web. Se publican hasta tres por hueco, una sola forma por especie; si no hay ninguno, el que menos pierde. Cada uno está medido cambiando solo ese Pokémon.
 

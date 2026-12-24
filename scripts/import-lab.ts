@@ -109,6 +109,10 @@ const bosses = best.bosses.flatMap((entry: any) => {
   if (boss.set === 'mega' || !(zone.forms?.length > 1)) return [boss];
   return zone.forms.map((id: number) => ({ ...boss, id, weekly: zone.forms, zone: { ...boss.zone, forms: [id] } }));
 });
+// El Lab no lee la lista de los legendarios que merodean (`ROAM_ZONES` en el juego) ni las formas de Genesect.
+for (const { after, boss } of JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/more-bosses.json'), 'utf8'))) {
+  if (!bosses.some((b: any) => b.id === boss.id)) bosses.splice(bosses.findIndex((b: any) => b.id === after) + 1, 0, boss);
+}
 const slim = {
   config: game.config, types: Object.fromEntries(Object.entries(game.types).map(([k, t]: any) => [k, { name: t.name, color: t.color }])),
   typeChart: game.typeChart, underground: { rankStat: game.underground.rankStat ?? 1 }, moves, species, bosses,
@@ -118,12 +122,16 @@ const slim = {
 const sha = hash.digest('hex');
 const dataFile = (f: string) => path.join(ROOT, 'public/data', f);
 const old = fs.existsSync(dataFile('best-teams.json')) ? JSON.parse(fs.readFileSync(dataFile('best-teams.json'), 'utf8')) : null;
-const same = old?.engineSha256 === sha && fs.existsSync(dataFile('game.json')) && fs.readFileSync(dataFile('game.json'), 'utf8') === JSON.stringify(slim);
+const before = fs.existsSync(dataFile('game.json')) ? JSON.parse(fs.readFileSync(dataFile('game.json'), 'utf8')) : null;
+const rules = (g: any) => JSON.stringify({ ...g, bosses: null });
+const sameRules = old?.engineSha256 === sha && before && rules(before) === rules(slim);
+/** Lo medido contra un jefe vale mientras no cambien las reglas ni ese jefe. */
+const same = (boss: any) => sameRules && JSON.stringify(before.bosses.find((b: any) => b.id === boss.id)) === JSON.stringify(boss);
 const teams = bosses.map((boss: any) => {
   const kept = old?.teams.find((t: any) => t.bossId === boss.id && t.search);
-  if (kept) return same ? kept : { ...kept, measured: null, subs: null, fast: kept.fast ? { ...kept.fast, measured: null } : null };
+  if (kept) return same(boss) ? kept : { ...kept, measured: null, subs: null, fast: kept.fast ? { ...kept.fast, measured: null } : null };
   // Una forma nueva de un jefe empieza con el equipo de la primera, hasta que se le busque el suyo.
-  const entry = best.bosses.find((b: any) => b.bossId === boss.id) ?? best.bosses.find((b: any) => boss.weekly?.includes(b.bossId));
+  const entry = best.bosses.find((b: any) => b.bossId === boss.id) ?? best.bosses.find((b: any) => boss.weekly?.includes(b.bossId) || b.bossId === 383);
   const source = audited.bosses.find((b: any) => b.bossId === entry.bossId && b.confirmed) ?? entry;
   return { bossId: boss.id, team: source.teamIds, ...(source.natures ? { natures: source.natures } : {}), measured: null, search: null };
 });

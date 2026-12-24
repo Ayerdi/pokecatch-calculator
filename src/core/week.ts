@@ -8,5 +8,7 @@ export function formOfWeek(forms: readonly number[], now: number): number {
   const monday = day - (day + 3) % 7;
   return forms[Math.floor(monday / 7) % forms.length];
 }
+/** Jefes sin etapas que elegir: van siempre en la VI. */
+export const oneStage = (boss: Boss) => boss.set === 'mega' || !!boss.shinyOnly;
 /** ¿Es la forma que sale ahora? null si el jefe no cambia. */
 export const isOut = (boss: Boss, now = Date.now()) => (boss.weekly ? formOfWeek(boss.weekly, now) === boss.id : null);

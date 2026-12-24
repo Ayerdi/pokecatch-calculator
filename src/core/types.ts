@@ -19,6 +19,8 @@ export interface Boss {
   zone: Record<string, any> & { weather: string | null };
   /** Formas que se turnan en esta zona, una por semana y en este orden (`week.ts`). */
   weekly?: number[];
+  /** Solo se pelea en Élite VI, la shiny: las formas de Genesect con módulo. */
+  shinyOnly?: true;
 }
 export interface Game {
   config: Record<string, any>;

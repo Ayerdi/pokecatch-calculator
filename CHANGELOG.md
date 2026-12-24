@@ -2,6 +2,10 @@
 
 Lo que cambia para quien usa la calculadora. La web enseña este mismo archivo en «Novedades».
 
+## 1.18 · 24 de diciembre de 2026
+
+- **Raikou, Entei y Suicune, y nueve más:** faltaban los legendarios que merodean. Ya están los tres perros, Latias, Latios, Mesprit, Tornadus y Thundurus, y también las cuatro formas de Genesect con módulo, que solo se pelean en Élite VI. Cada uno tiene su equipo recomendado. Ahora son 75 jefes, cotejados uno a uno con el código del juego.
+
 ## 1.17 · 24 de diciembre de 2026
 
 - **Equipos de menos de seis:** ya puedes simular con uno, tres o cinco Pokémon. En el juego, si llevas menos, el jefe se enfurece antes, y eso está contado. Comprobado con 11.829 combates jugados con el código del juego: 27,0 % de victorias allí y 26,7 % aquí.
