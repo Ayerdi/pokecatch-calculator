@@ -2,6 +2,12 @@
 
 Lo que cambia para quien usa la calculadora. La web enseña este mismo archivo en «Novedades».
 
+## 1.19 · 24 de diciembre de 2026
+
+- **El mejor equipo, al elegir jefe:** en «Simular» lo tienes siempre debajo del jefe, con su porcentaje, lo que tarda y sus naturalezas. Si hay otro claramente más rápido, salen los dos. Antes solo aparecía si llevabas uno distinto, y había que ir a «Mejores equipos» para ver el rápido.
+- **Los equipos, en grande:** ahí y en «Mejores equipos», con la ilustración de cada Pokémon sobre los colores de sus tipos.
+- **Usarlo en otra etapa:** si estás simulando la Élite II y pulsas «Usar este», ya no te cambia a la VI.
+
 ## 1.18 · 24 de diciembre de 2026
 
 - **Raikou, Entei y Suicune, y nueve más:** faltaban los legendarios que merodean. Ya están los tres perros, Latias, Latios, Mesprit, Tornadus y Thundurus, y también las cuatro formas de Genesect con módulo, que solo se pelean en Élite VI. Cada uno tiene su equipo recomendado. Ahora son 75 jefes, cotejados uno a uno con el código del juego.

@@ -10,7 +10,7 @@ import type { BestTeam, Game, Sub } from '../core/types.ts';
 import { isOut } from '../core/week.ts';
 import { Art, Types } from './art.tsx';
 import { GoalPicker } from './bits.tsx';
-import { TeamStrip } from './Extras.tsx';
+import { Lineup } from './Extras.tsx';
 import { fold, natureShort, natureSpoken } from './labels.ts';
 
 const FILTERS = [['all', 'Todos'], ['mega', 'Incursiones Mega'], ['elite', 'Élite']] as const;
@@ -63,6 +63,7 @@ export function BestTeams({ game, dex, teams: all, own, goal, onGoal, onLoad }: 
 }) {
   const fast = goal === 'fast';
   const teams = fast ? all.map(fastOf) : all;
+  const few = all.filter(t => t.fast && t.fast.team.length < 6).length;
   const perWin = (t: BestTeam) => teamTime(t.measured!, 3)?.perWin ?? 0;
   const [filter, setFilter] = useState<'all' | 'mega' | 'elite'>('all');
   const [query, setQuery] = useState('');
@@ -73,7 +74,7 @@ export function BestTeams({ game, dex, teams: all, own, goal, onGoal, onLoad }: 
   const sure = teams.filter(t => t.search && t.search.wins / t.search.trials > 0.999).length;
   const shown = teams
     .map(t => ({ t, boss: game.bosses.find(b => b.id === t.bossId)!, s: dex.get(t.bossId)!, p: t.measured!.wins / t.measured!.trials }))
-    .filter(r => !own || !ready || owned(r.t) === 6)
+    .filter(r => !own || !ready || owned(r.t) === r.t.team.length)
     .filter(r => filter === 'all' || r.boss.set === filter)
     .filter(r => fold(`${r.s.name} ${r.boss.place} ${r.t.team.map(id => dex.get(id)!.name).join(' ')}`).includes(fold(query.trim())))
     .sort((a, b) => (order === 'hard' ? fast ? perWin(b.t) - perWin(a.t) : a.p - b.p || b.t.measured!.rounds - a.t.measured!.rounds : a.s.num - b.s.num || a.s.id - b.s.id));
@@ -85,7 +86,7 @@ export function BestTeams({ game, dex, teams: all, own, goal, onGoal, onLoad }: 
           El mejor equipo que ha encontrado la calculadora para cada uno de los {teams.length} jefes, con la naturaleza de cada Pokémon incluida.
           Todos van shiny +10 % y de rango 5. En total ha probado {num(tried / 1e6, 1)} millones de equipos.
         </p>
-        {fast ? <p>En {all.filter(t => t.fast).length} de los {all.length} hay uno claramente más rápido que el más seguro. En los demás verás el más seguro, porque la diferencia es demasiado pequeña.</p> : <p>
+        {fast ? <p>En {all.filter(t => t.fast).length} de los {all.length} hay uno más rápido que el más seguro{few > 0 && `, y en ${few} de ellos van menos de seis, porque el resto sobra`}. En los demás verás el más seguro: la diferencia es demasiado pequeña.</p> : <p>
           {sure} de {teams.length} ganan más del 99,9 %: ahí ya no queda margen que buscar. En los demás no se puede asegurar que no exista otro mejor,
           porque son demasiadas combinaciones para probarlas todas.
         </p>}
@@ -108,38 +109,46 @@ export function BestTeams({ game, dex, teams: all, own, goal, onGoal, onLoad }: 
           </select>
         </label>
       </div>
-      {!shown.length && <p className="empty">{query.trim() ? `Nada coincide con «${query}».` : 'No tienes los seis de ninguno. Mira los sustitutos o busca el mejor con los tuyos en «Simular».'}</p>}
+      {!shown.length && <p className="empty">{query.trim() ? `Nada coincide con «${query}».` : 'No tienes ninguno completo. Mira los sustitutos o busca el mejor con los tuyos en «Simular».'}</p>}
       <ul className="best-list">
         {shown.map(({ t, boss, s, p }) => {
           const m = t.measured!;
           const time = teamTime(m, 3);
           const safe = all.find(x => x.bossId === t.bossId)!;
           const saved = fast && safe.fast ? teamTime(safe.measured!, 3)!.perWin - time!.perWin : 0;
+          const [c1, c2 = c1] = s.types.map(x => game.types[x].color);
           const ci = wilson(m.wins, m.trials);
           return (
-            <li key={t.bossId}>
+            <li key={t.bossId} style={{ '--t1': c1, '--t2': c2 } as React.CSSProperties}>
               <div className="best-boss">
                 <Art species={s} shiny />
-                <div><h2>{s.name}</h2><small>{boss.set === 'mega' ? 'Incursión Mega' : boss.place}{isOut(boss) && <em className="out-now"> esta semana</em>}</small><Types species={s} game={game} /></div>
+                <h2>{s.name}</h2>
+                <small>{boss.set === 'mega' ? 'Incursión Mega' : boss.place}{isOut(boss) && <em className="out-now"> esta semana</em>}</small>
+                <Types species={s} game={game} />
               </div>
-              <TeamStrip team={bestTeamMembers(t)} dex={dex} own={own} />
-              <div className="best-rate">
-                <b>{rate(p)}</b>
-                <small>{rate(ci.low)} a {rate(ci.high)}</small>
-              </div>
-              <div className="best-source">
-                {own && <small className="best-owned">{owned(t) === 6 ? 'Los tienes todos' : `Tienes ${owned(t)} de 6`}</small>}
-                {time ? <small className="best-time"><b>{clock(time.perWin)}</b> por victoria, a ×3</small> : t.search && <small>{num(m.rounds, 1)} rondas de media</small>}
-                {fast && <small>{saved ? `${clock(saved)} menos que el más seguro` : 'El más seguro ya es rápido'}</small>}
-                {t.search && <small>{num(t.search.candidates)} equipos probados</small>}
-              </div>
-              <div className="best-actions">
-                <button type="button" className="btn" onClick={() => onLoad(t, 'load')} aria-label={`Cargar el equipo contra ${s.name}`}>Cargar</button>
-                {owned(t) === 6 && <button type="button" className="btn-quiet" onClick={() => onLoad(t, 'mine')} aria-label={`Cargar con los tuyos contra ${s.name}`}>Con los tuyos</button>}
-                <button type="button" className="btn-quiet" onClick={() => onLoad(t, 'poster')} aria-label={`Crear tarjeta contra ${s.name}`}>Tarjeta</button>
-                <button type="button" className="btn-quiet" onClick={() => onLoad(t, 'natures')} aria-label={`Buscar naturalezas contra ${s.name}`}>Naturalezas</button>
-              </div>
+              <div className="best-body">
+                <Lineup team={bestTeamMembers(t)} dex={dex} game={game} own={own} />
+                <div className="best-foot">
+                  <div className="best-rate">
+                    <b>{rate(p)}</b>
+                    <small>{rate(ci.low)} a {rate(ci.high)}</small>
+                  </div>
+                  <div className="best-source">
+                    {time ? <small className="best-time"><b>{clock(time.perWin)}</b> por victoria, a ×3</small> : t.search && <small>{num(m.rounds, 1)} rondas de media</small>}
+                    {t.team.length < 6 && <small>Con {t.team.length} basta</small>}
+                    {fast && <small>{saved >= 1 ? `${clock(saved)} menos que el más seguro` : safe.fast ? 'Tarda lo mismo que el más seguro' : 'El más seguro ya es rápido'}</small>}
+                    {own && <small className="best-owned">{owned(t) === t.team.length ? 'Los tienes todos' : `Tienes ${owned(t)} de ${t.team.length}`}</small>}
+                    {t.search && <small>{num(t.search.candidates)} equipos probados</small>}
+                  </div>
+                  <div className="best-actions">
+                    <button type="button" className="btn-quiet" onClick={() => onLoad(t, 'natures')} aria-label={`Buscar naturalezas contra ${s.name}`}>Naturalezas</button>
+                    <button type="button" className="btn-quiet" onClick={() => onLoad(t, 'poster')} aria-label={`Crear tarjeta contra ${s.name}`}>Tarjeta</button>
+                    {owned(t) === t.team.length && <button type="button" className="btn" onClick={() => onLoad(t, 'mine')} aria-label={`Cargar con los tuyos contra ${s.name}`}>Con los tuyos</button>}
+                    <button type="button" className="btn btn-main" onClick={() => onLoad(t, 'load')} aria-label={`Cargar el equipo contra ${s.name}`}>Cargar</button>
+                  </div>
+                </div>
               {t.subs && <Subs t={t} dex={dex} boss={s.name} own={own} onLoad={onLoad} />}
+              </div>
             </li>
           );
         })}

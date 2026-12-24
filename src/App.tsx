@@ -8,12 +8,13 @@ import { createSimulator } from './core/simulator.ts';
 import { formOfWeek, isOut, oneStage } from './core/week.ts';
 import { num, rate } from './core/stats.ts';
 import { fastOf, variantOf, withSub } from './core/subs.ts';
+import { clock, teamTime } from './core/clock.ts';
 import type { BestTeam, Boss, Conditions, Game, Member, Meta, Phase, RunStats, Slot, Sub } from './core/types.ts';
 import { Art, Types } from './ui/art.tsx';
 import type { Goal } from './core/my-team.ts';
 import { BestTeams } from './ui/BestTeams.tsx';
 import { Changelog, VERSION } from './ui/Changelog.tsx';
-import { Compare, Library, TeamStrip, type SavedTeam } from './ui/Extras.tsx';
+import { Compare, Library, Lineup, type SavedTeam } from './ui/Extras.tsx';
 import { MyPc } from './ui/MyPc.tsx';
 import { MyTeamSearch, NatureSearch, Swaps } from './ui/Search.tsx';
 import { modifiers, PHASE, PHASE_HOURS, REGION, STAGE, WEATHER, WEATHER_OPTIONS } from './ui/labels.ts';
@@ -30,7 +31,7 @@ const liveBuild = () => fetch('https://pokecatch-online.app/boot.js')
   .then(async res => (res.ok ? /window\.BUILD="([0-9a-f]+)"/.exec(await res.text())?.[1] ?? null : null)).catch(() => null);
 /** Un equipo publicado, en las condiciones en las que se buscó. */
 const bestState = (t: BestTeam, change?: { slot: number; sub: Sub }): AppState => ({
-  conditions: { bossId: t.bossId, stage: 6, phase: 'day', weather: 'zone' }, team: change ? withSub(t, change.slot, change.sub) : bestTeamMembers(t),
+  conditions: { bossId: t.bossId, stage: 6, phase: 'day', weather: 'zone' }, team: padTeam(change ? withSub(t, change.slot, change.sub) : bestTeamMembers(t)),
 });
 const EXAMPLES = [
   { name: 'Sin Mega y con Kyogre sin shiny', query: 'jefe=73831&equipo=382.n,80,226,272,593,365' },
@@ -179,7 +180,7 @@ function App({ game, meta, best, dex }: Data) {
   };
   const loadBest = async (t: BestTeam, then: 'load' | 'mine' | 'poster' | 'natures', change?: { slot: number; sub: Sub }) => {
     const next = bestState(t, change);
-    if (then === 'mine') next.team = next.team.map(m => own?.find(dex.get(m!.id)!) ?? m);
+    if (then === 'mine') next.team = next.team.map(m => (m && own?.find(dex.get(m.id)!)) ?? m);
     booted.current = true;
     setState(next);
     location.hash = `#/?${encodeState(next, game)}`;
@@ -221,9 +222,10 @@ function App({ game, meta, best, dex }: Data) {
 
   const recommended = best.find(t => t.bossId === boss.id);
   const variant = variantOf(recommended, team);
-  const advised = recommended && (goal === 'fast' ? fastOf(recommended) : recommended);
-  /** ¿El equipo puesto es uno de los publicados para este jefe, tal cual? */
-  const untouched = !!recommended && [recommended, fastOf(recommended)].some(t => encodeState({ conditions, team: bestTeamMembers(t) }, game) === key);
+  /** ¿Está puesto ese equipo publicado, tal cual? */
+  const isOn = (t: BestTeam) => encodeState({ conditions, team: padTeam(bestTeamMembers(t)) }, game) === key;
+  const untouched = !!recommended && [recommended, fastOf(recommended)].some(isOn);
+  const usualFight = conditions.stage === 6 && conditions.weather === 'zone' && conditions.phase === 'day';
   const pickBoss = (b: Boss) => {
     setDialog(null);
     if (b.id === boss.id) return;
@@ -309,11 +311,30 @@ function App({ game, meta, best, dex }: Data) {
             <p className="mods">{mods || 'Sin cambios en el daño'}{conditions.weather !== 'zone' && '. Clima hipotético: esta zona no lo tiene.'}</p>
           </div>
 
-          {advised?.measured && !untouched && !variant && (
-            <section className="advised" aria-label="Equipo recomendado">
-              <p><b>El recomendado contra {bossSpecies.name}</b> gana el {rate(advised.measured.wins / advised.measured.trials)}, con los seis a tope.</p>
-              <TeamStrip team={bestTeamMembers(advised)} dex={dex} own={own} />
-              <button type="button" className="btn btn-main" onClick={() => void loadBest(advised, 'load')}>Usar el recomendado</button>
+          {recommended?.measured && (
+            <section className="advised" aria-labelledby="advised-title">
+              <h2 id="advised-title">El mejor equipo contra {bossSpecies.name}</h2>
+              <ul>
+                {(recommended.fast?.measured ? [recommended, fastOf(recommended)] : [recommended]).map((t, i) => {
+                  const m = t.measured!;
+                  const time = teamTime(m, 3);
+                  const kind = i ? 'Más rápido' : 'Más seguro';
+                  return (
+                    <li key={kind}>
+                      <div className="advised-score">
+                        <h3>{kind}</h3>
+                        <p><b>{rate(m.wins / m.trials)}</b> de victorias</p>
+                        {time && <p>{clock(time.perWin)} por victoria</p>}
+                      {isOn(t)
+                        ? <span className="advised-on">Es el que tienes puesto</span>
+                        : <button type="button" className={i ? 'btn' : 'btn btn-main'} aria-label={i ? 'Usar el rápido' : 'Usar el seguro'} onClick={() => void (usualFight ? loadBest(t, 'load') : applyTeam(bestTeamMembers(t)))}>Usar este</button>}
+                      </div>
+                      <Lineup team={bestTeamMembers(t)} dex={dex} game={game} own={own} />
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="hint">Con todos shiny +10 % y rango 5{usualFight ? '' : ', medido en Élite VI con el clima de la zona. Úsalo y verás la cifra con lo que has elegido arriba'}. El tiempo es a ×3 y cuenta los combates que pierdes.{!recommended.fast?.measured && ' No hay otro claramente más rápido.'}</p>
             </section>
           )}
 

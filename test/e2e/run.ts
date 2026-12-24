@@ -135,7 +135,8 @@ async function pick() {
   };
   await change('Yveltal');
   await settled(page);
-  assert.equal(await page.locator('.advised').count(), 0);
+  // El mejor equipo sale siempre debajo del jefe, y dice si es el que ya llevas.
+  assert.equal(await page.locator('.advised-on').count(), 1);
   const direct = await page.locator('.big-rate').innerText();
   await shot(page, 'jefe-directo', false);
   // Con un cambio hecho a mano ya es un equipo propio.
@@ -144,16 +145,25 @@ async function pick() {
   const mine = /equipo=([^&]*)/.exec(page.url())?.[1];
   await change('Yveltal');
   assert.equal(/equipo=([^&]*)/.exec(page.url())?.[1], mine);
-  await page.locator('.advised').waitFor();
+  assert.equal(await page.locator('.advised-on').count(), 0);
   await shot(page, 'recomendado-arriba', false);
   await page.setViewportSize({ width: 390, height: 844 });
   await noOverflow(page, 'recomendado arriba');
   await page.locator('.advised').screenshot({ path: path.join(OUT, 'movil-recomendado-arriba.png') });
   assert.ok((await page.locator('.advised').innerText()).includes(direct));
-  await page.getByRole('button', { name: 'Usar el recomendado' }).click();
+  await page.getByRole('button', { name: 'Usar el seguro' }).click();
   await settled(page);
   assert.equal(await page.locator('.big-rate').innerText(), direct);
-  assert.equal(await page.locator('.advised').count(), 0);
+  assert.equal(await page.locator('.advised-on').count(), 1);
+  // Con otra etapa se avisa de que la cifra es de la VI, y al usarlo no te cambia la etapa.
+  await change('Volcanion');
+  await page.goto(`${URL_}#/?jefe=721&etapa=2&equipo=382,0,272,279,0,70801`);
+  await settled(page);
+  assert.match(await page.locator('.advised').innerText(), /medido en Élite VI/);
+  await page.getByRole('button', { name: 'Usar el seguro' }).click();
+  await settled(page);
+  assert.match(page.url(), /etapa=2/);
+  assert.equal(await page.locator('.advised-on').count(), 1);
   step(`elegir jefe da el recomendado simulado: ${direct}`);
   // Los que merodean tienen sus seis etapas. Genesect con módulo solo sale en la VI.
   for (const [name, stages] of [['Raikou', 6], ['Entei', 6], ['Suicune', 6], ['Genesect (Módulo Aqua)', 0]] as const) {
@@ -414,6 +424,7 @@ async function subs() {
     assert.equal(await page.locator('.subs summary').count(), 75);
     assert.equal(await page.locator('.subs li').count(), 0);
     await row.locator('summary').click();
+    await row.locator('.subs li').first().waitFor();
     assert.equal(await row.locator('.subs li').count(), 6);
     const hard = row.locator('.subs li', { hasText: 'Difícil de sustituir' }).filter({ has: page.getByText('Escavalier', { exact: true }) });
     assert.match(await hard.innerText(), /bajas al [\d,]+ %/);

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Dex } from '../core/legality.ts';
 import { num, pairedDiff, pp, rate, wilson } from '../core/stats.ts';
 import type { Owned } from '../core/owned.ts';
-import type { Conditions, Member, Slot } from '../core/types.ts';
+import type { Conditions, Game, Member, Slot } from '../core/types.ts';
 import { Art } from './art.tsx';
 import { Dialog } from './bits.tsx';
 import { natureShort, natureSpoken } from './labels.ts';
@@ -20,6 +20,27 @@ export function TeamStrip({ team, dex, natures = true, own, detail = false }: { 
           {missing(m) && <small>Te falta</small>}
         </li>
       ))}
+    </ul>
+  );
+}
+
+/** El equipo en grande: ilustración sobre los colores de sus tipos. */
+export function Lineup({ team, dex, game, own }: { team: readonly Member[]; dex: Dex; game: Game; own?: Owned | null }) {
+  return (
+    <ul className="lineup">
+      {team.map(m => {
+        const s = dex.get(m.id)!;
+        const [a, b = a] = s.types.map(t => game.types[t].color);
+        const missing = !!own && !own.find(s);
+        return (
+          <li key={m.id} className={missing ? 'is-missing' : undefined} style={{ '--t1': a, '--t2': b } as React.CSSProperties}>
+            <Art species={s} shiny={m.shiny} />
+            <b>{s.name}</b>
+            <em className={m.nature ? 'nature' : 'nature is-neutral'} aria-label={`naturaleza ${natureSpoken(m.nature)}`}>{natureShort(m.nature)}</em>
+            {missing && <small>Te falta</small>}
+          </li>
+        );
+      })}
     </ul>
   );
 }

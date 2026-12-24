@@ -174,7 +174,7 @@ export function MyTeamSearch({ request, onRequestDone, goal, onGoal, sim, own, r
           <p className="hint">
             {num(current.tried)} equipos probados, y {num(current.teams[0].run.trials)} combates con cada uno de estos.
             El tiempo es a ×3 y cuenta los combates perdidos.
-            {usual && ideal && ` El recomendado, con los seis a tope, gana el ${rate(ideal.wins / ideal.trials)}${fast && idealTime ? ` y tarda ${clock(idealTime.perWin)}` : ''}.`}
+            {usual && ideal && ` El recomendado, con todos a tope, gana el ${rate(ideal.wins / ideal.trials)}${fast && idealTime ? ` y tarda ${clock(idealTime.perWin)}` : ''}.`}
             {fast && !other && ' Busca también el más seguro y te digo cuánto ahorras.'}
             {' '}Van con la naturaleza que tienen: cuando elijas uno, mira más abajo cuál le iría mejor a cada uno. Puede haber otro equipo parecido que se haya escapado.
           </p>

@@ -80,7 +80,8 @@ export interface BestTeam {
   measured: { wins: number; trials: number; damage: number; rounds: number; /** Acciones de cada tipo por victoria: las de los combates ganados y las de todos. */ acts?: { win: number[]; all: number[] } } | null;
   /** Cómo se encontró: tiradas de validación nuevas, equipos probados y puntos de partida. null si viene del Lab sin buscar. */
   search: { trials: number; wins: number; damage: number; rounds: number; candidates: number; battles: number; starts: number } | null;
-  /** El que menos tiempo cuesta por victoria, contando las derrotas. null si no ahorra al menos un 8 % (`FASTER`). */
+  /** El que menos tiempo cuesta por victoria, contando las derrotas. null si no ahorra al menos un 8 % (`FASTER`).
+   * Puede llevar menos de seis: entonces basta con que no tarde más y pierda menos de medio punto. */
   fast?: Pick<BestTeam, 'team' | 'natures' | 'measured' | 'search'> | null;
   /** Sin ellas, el equipo es de naturaleza neutra. */
   natures?: (Nature | null)[] | null;
