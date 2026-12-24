@@ -24,6 +24,7 @@ export function Method({ meta }: { meta: Meta }) {
       <h2>Naturalezas</h2>
       <p>Una naturaleza sube una estadística un 20 % y baja otra distinta un 20 %. Los PS no cambian. Hay 20, más la neutra. Entran en el combate desde el primer turno: cambian el daño, el aguante y quién pega antes.</p>
       <p>«Qué cambio te ayuda más» busca también la naturaleza del que entra. Empieza con las que tienen más sentido para ese Pokémon contra ese jefe y prueba las 20 en los ocho finalistas. Solo te recomienda una si gana a la neutra con claridad en 3.000 combates nuevos. Los otros cinco pelean con la que les hayas puesto.</p>
+      <p>Al pulsar «Ajustar» en un Pokémon se prueban las 20 y la neutra en ese hueco, con los otros cinco como estén. Las seis mejores repiten con combates nuevos, y las tres primeras, la que lleva y la neutra se miden en 10.000.</p>
       <p>«Qué naturaleza le va a cada uno» ajusta el equipo entero, Pokémon a Pokémon y en dos vueltas. No prueba todas las combinaciones, que son 85 millones, así que puede haber otra igual de buena o algo mejor.</p>
       <h2>Cuánto tardas</h2>
       <p>En el juego cada acción tiene su animación, así que un combate no dura por turnos. Con el juego en pantalla se cronometraron 263 acciones a ×3 y 119 a ×1: golpes, fallos, contraataques, ráfagas, estados y caídas. La calculadora cuenta cuántas hay de cada tipo en tus combates y suma lo que dura cada una, más 10 segundos de presentación, que es lo máximo que le apunta el historial del juego.</p>

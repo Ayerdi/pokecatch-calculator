@@ -14,6 +14,7 @@ const SEEDS = { screen: 1_000_000, confirm: 2_000_000, refine: 3_000_000, decide
 export const SWAP_BUDGET = {
   screen: 24, plainScreen: 40, confirm: 200, plainConfirm: 800, refine: 200, shortlist: 1000, shortlisted: 6, decide: 3000, final: 10000, confirmed: 48, plainConfirmed: 64, finalists: 8,
 };
+export const ONE_NATURE_BUDGET = { first: 500, second: 3000, keep: 6, shown: 3, final: 10000 };
 export const NATURE_BUDGET = { first: 500, second: 2000, keep: 5, decide: 10000, final: 10000 };
 /**
  * Diferencia entre dos equipos con el listón que se pide para recomendar un cambio: 3 errores típicos. Con el 95 %
@@ -155,4 +156,26 @@ export async function searchNatures({ team, locked = [], run, onProgress = () =>
     return { team, base, run: base, rows: rows.map(r => (r.status === 'locked' || r.status === 'same' ? r : { ...r, after: r.before, status: 'unclear' })) };
   }
   return { team: current, base, run: final, rows };
+}
+
+export interface NatureOption { nature: Nature | null; run: RunStats }
+/**
+ * La mejor naturaleza de un solo miembro, sin tocar a los demás. Devuelve las mejores, la que lleva y la neutra,
+ * de más a menos, medidas con las tiradas de «Simular 10.000».
+ */
+export async function searchNature({ team, slot, run, onProgress = () => {}, budget = ONE_NATURE_BUDGET }: {
+  team: Member[]; slot: number; run: Runner; onProgress?: OnProgress; budget?: typeof ONE_NATURE_BUDGET;
+}): Promise<NatureOption[]> {
+  const before = team[slot].nature;
+  const round = meter(run, ALL_NATURES.length * budget.first + budget.keep * budget.second + (budget.shown + 2) * budget.final, onProgress);
+  const measure = async (options: (Nature | null)[], trials: number, from: number, text: string): Promise<NatureOption[]> => {
+    const runs = await round(options.map(n => withNature(team, slot, n)), trials, from, text);
+    return options.map((nature, i) => ({ nature, run: runs[i] })).sort((a, b) => score(b.run) - score(a.run));
+  };
+  const first = await measure(ALL_NATURES, budget.first, SEEDS.confirm, 'Probando las 20 naturalezas');
+  const second = await measure(first.slice(0, budget.keep).map(o => o.nature), budget.second, SEEDS.refine, `Repitiendo las ${budget.keep} mejores`);
+  const last = [...second.slice(0, budget.shown).map(o => o.nature), null, before];
+  const final = await measure(last.filter((n, i) => last.findIndex(x => sameNature(x, n)) === i), budget.final, SEEDS.final, 'Midiendo las finalistas');
+  // Aquí se enseña el porcentaje: manda él, y el daño y las rondas solo desempatan.
+  return final.sort((a, b) => b.run.wins - a.run.wins);
 }

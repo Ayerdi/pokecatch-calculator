@@ -2,6 +2,10 @@
 
 Lo que cambia para quien usa la calculadora. La web enseña este mismo archivo en «Novedades».
 
+## 1.14 · 24 de diciembre de 2026
+
+- **La mejor naturaleza de cada Pokémon:** al pulsar «Ajustar» se prueban las 20 contra el jefe que tienes delante, con tu equipo. Ves cuánto ganas con las mejores y pones la que quieras con un clic. Si un Pokémon va con naturaleza neutra, su tarjeta te lleva directo.
+
 ## 1.13 · 24 de diciembre de 2026
 
 - **El recomendado, nada más elegir jefe:** al cambiar de jefe sale su equipo recomendado ya puesto y simulado. Si has montado un equipo propio no se toca: el recomendado aparece encima, con su porcentaje, y lo pones con un clic.

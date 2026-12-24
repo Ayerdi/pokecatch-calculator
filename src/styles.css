@@ -246,6 +246,13 @@ thead th { color: var(--soft); font-size: 0.8125rem; vertical-align: bottom; }
 .is-up dd { color: var(--good); }
 .is-down dd { color: var(--accent); }
 .editor .hint { margin: 0.75rem 0 0; }
+.nature-advice { margin: 1.25rem 0; }
+.nature-advice > p[role] { margin-top: 0.5rem; }
+.nature-option { display: grid; grid-template-columns: 1fr auto 5.5rem; align-items: center; gap: 1rem; min-height: 3.1rem; border-bottom: 1px solid var(--rule); }
+.nature-option.is-guess { grid-template-columns: 1fr 5.5rem; }
+.nature-option small { display: block; color: var(--soft); }
+.nature-option > small { text-align: center; }
+.slot-nature { padding: 0.25rem 0 0.75rem; border: 0; background: none; color: var(--ink); font-size: 0.8125rem; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 .editor-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1rem; }
 .editor-fields label { display: grid; gap: 0.25rem; font-size: 0.875rem; color: var(--soft); }
 .editor-fields select, .editor-fields input { color: var(--ink); font-size: 1rem; }

@@ -210,6 +210,57 @@ async function library() {
   await page.context().close();
 }
 
+/** «Ajustar» dice qué naturaleza le va a ese Pokémon, y la cifra es la que sale al ponerla. */
+async function nature() {
+  const page = await open(UNTUNED, { viewport: { width: 1360, height: 900 }, colorScheme: 'light' });
+  await settled(page);
+  const before = await rateOf(page);
+  await page.getByRole('button', { name: `¿Cuál le va mejor a ${dexName(382)}?` }).click();
+  const began = Date.now();
+  const rows = page.locator('.nature-advice li');
+  await rows.first().waitFor({ timeout: 90_000 });
+  step(`mejor naturaleza de uno en ${((Date.now() - began) / 1000).toFixed(1)} s`);
+  await shot(page, 'mejor-naturaleza', false);
+  const promised = await rows.first().locator('b').innerText();
+  const label = await rows.first().locator('.nature').innerText();
+  await rows.first().getByRole('button').click();
+  assert.match(await page.locator('.nature-advice [role=status]').innerText(), /ya lleva la que mejor le va/);
+  assert.match(await rows.first().innerText(), /Puesta/);
+  assert.notEqual(await page.getByLabel('Naturaleza: sube 20 %').inputValue(), '');
+  // Otra que no estaba medida: se vuelve a medir sola y la mejor sigue siendo la misma.
+  await page.getByLabel('Naturaleza: sube 20 %').selectOption('');
+  await page.getByLabel('Naturaleza: baja 20 %').selectOption('spa');
+  await page.getByLabel('Naturaleza: sube 20 %').selectOption('atk');
+  await page.waitForFunction(() => /↑ Ataque\s*↓ At. Esp./.test(document.querySelector('.nature-advice ul')?.textContent ?? ''), null, { timeout: 90_000 });
+  assert.equal(await rows.first().locator('.nature').innerText(), label);
+  await rows.first().getByRole('button').click();
+  await page.getByRole('button', { name: 'Cerrar' }).click();
+  await page.getByRole('button', { name: 'Simular 10.000' }).click();
+  await settled(page);
+  assert.equal(await page.locator('.big-rate').innerText(), promised);
+  assert.ok(await rateOf(page) > before);
+  step(`Kyogre con ${label}: de ${before} % a ${promised}`);
+  await page.locator('.team').scrollIntoViewIfNeeded();
+  await shot(page, 'tarjetas-naturaleza', false);
+
+  await page.getByRole('button', { name: `Quitar ${dexName(226)}` }).click();
+  await page.getByRole('button', { name: `¿Cuál le va mejor a ${dexName(272)}?` }).click();
+  assert.match(await page.locator('.nature-advice').innerText(), /orientativa/);
+  assert.equal(await page.locator('.nature-advice').getByRole('button', { name: 'Poner' }).count(), 2);
+  await page.locator('.nature-advice').getByRole('button', { name: 'Poner' }).first().click();
+  await shot(page, 'naturaleza-orientativa', false);
+  assert.match(await page.locator('.nature-advice').innerText(), /Puesta/);
+  step('con el equipo incompleto, una orientativa');
+
+  const phone = await open(UNTUNED, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await settled(phone);
+  await phone.getByRole('button', { name: `¿Cuál le va mejor a ${dexName(382)}?` }).click();
+  await phone.locator('.nature-advice li').first().waitFor({ timeout: 90_000 });
+  assert.ok((await phone.locator('.nature-advice').boundingBox())!.y < 200, 'el enlace baja hasta la naturaleza');
+  await noOverflow(phone, 'mejor naturaleza');
+  await shot(phone, 'movil-mejor-naturaleza', false);
+}
+
 async function natures() {
   const page = await open(UNTUNED, { viewport: { width: 1360, height: 900 }, colorScheme: 'light' });
   await settled(page);
@@ -588,7 +639,7 @@ async function pc() {
 let failed = false;
 try {
   // ONLY=natures,mobile corre solo esos recorridos.
-  const all = { desktop, pick, editing, library, natures, advice, published, fallback, version, subs, pc, mobile };
+  const all = { desktop, pick, editing, library, nature, natures, advice, published, fallback, version, subs, pc, mobile };
   const only = process.env.ONLY?.split(',');
   await Promise.all(Object.entries(all).filter(([name]) => !only || only.includes(name)).map(([, run]) => run()));
   assert.deepEqual(problems, [], 'consola con avisos o errores');

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { ALL_NATURES, likelyNatures, NATURES } from '../src/core/natures.ts';
-import { searchNatures, searchSwaps, type Runner } from '../src/core/search.ts';
+import { searchNature, searchNatures, searchSwaps, type Runner } from '../src/core/search.ts';
 import { bestTeamMembers, decodeState, encodeState, newMember } from '../src/core/share.ts';
 import { kernelModule } from '../scripts/kernel-file.ts';
 import { createSimulator } from '../src/core/simulator.ts';
@@ -109,4 +109,23 @@ test('el enlace conserva las 20 naturalezas y los equipos publicados no se inven
   const { teams } = read('best-teams.json') as { teams: BestTeam[] };
   for (const t of teams) if (!t.natures) assert.ok(bestTeamMembers(t).every(m => m.nature === null));
   assert.deepEqual(bestTeamMembers({ ...teams[0], natures: [NATURES[3], null, null, null, null, null] })[0].nature, NATURES[3]);
+});
+
+test('la mejor naturaleza de uno solo: gana a la neutra, no toca a los demás y no cambia al ponerla', async t => {
+  const team = [382, 226, 272, 279, 131, 70801].map(id => newMember(id));
+  const budget = { first: 60, second: 300, keep: 4, shown: 2, final: 1000 };
+  const played: string[] = [];
+  const spy: Runner = (teams, ...rest) => { for (const x of teams) played.push(JSON.stringify(x.slice(1))); return run(teams, ...rest); };
+  const options = await searchNature({ team, slot: 0, run: spy, budget });
+  assert.deepEqual([...new Set(played)], [JSON.stringify(team.slice(1))]);
+  const [top] = options;
+  const neutral = options.find(o => !o.nature)!;
+  assert.ok(top.nature && pairedDiff(neutral.run.winBits, top.run.winBits, 3).low > 0);
+  const applied = team.map((m, i) => (i ? m : { ...m, nature: top.nature }));
+  assert.equal(sim.run(applied, groudon, 0, 1000, false).wins, top.run.wins);
+  assert.deepEqual((await searchNature({ team: applied, slot: 0, run, budget }))[0].nature, top.nature);
+  const half = team.map((m, i) => (i ? m : { ...m, nature: { ...top.nature!, levels: { [top.nature!.up]: 10 } } }));
+  const own = await searchNature({ team: half, slot: 0, run, budget });
+  assert.ok(own.some(o => o.nature?.levels) && own.some(o => !o.nature));
+  t.diagnostic(`${top.nature.up}/${top.nature.down}: ${rate(top.run.wins / 1000)}, neutra ${rate(neutral.run.wins / 1000)}`);
 });

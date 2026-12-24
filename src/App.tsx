@@ -83,7 +83,7 @@ function App({ game, meta, best, dex }: Data) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [dialog, setDialog] = useState<null | 'boss' | 'library' | 'poster' | { pick: number } | { edit: number }>(null);
+  const [dialog, setDialog] = useState<null | 'boss' | 'library' | 'poster' | { pick: number } | { edit: number; nature?: boolean }>(null);
   const [saved, setSaved] = useState<SavedTeam[]>(() => store.get('pcc.teams', []));
   const [box, setBox] = useState<Box | null>(() => {
     const kept = store.get<Box | null>('pcc.pc', null);
@@ -315,7 +315,7 @@ function App({ game, meta, best, dex }: Data) {
           <div className="bench">
             <Team
               game={game} dex={dex} team={team} issues={issues} onChange={setTeam}
-              onPick={slot => setDialog({ pick: slot })} onEdit={slot => setDialog({ edit: slot })} onLibrary={() => setDialog('library')}
+              onPick={slot => setDialog({ pick: slot })} onEdit={(slot, nature) => setDialog({ edit: slot, nature })} onLibrary={() => setDialog('library')}
             />
             <ResultPanel
               outcome={outcome} live={live} stale={stale} busy={busy} progress={progress} blocked={issues.length > 0} error={error} copied={copied}
@@ -369,7 +369,7 @@ function App({ game, meta, best, dex }: Data) {
           }} />
       )}
       {typeof dialog === 'object' && dialog && 'edit' in dialog && team[dialog.edit] && (
-        <MemberEditor game={game} dex={dex} member={team[dialog.edit]!} conditions={conditions} sim={sim}
+        <MemberEditor game={game} dex={dex} team={team} slot={dialog.edit} legal={!issues.length} nature={!!dialog.nature} conditions={conditions} sim={sim} pool={pool}
           onSave={m => setMember(dialog.edit, m)} onClose={() => setDialog(null)} />
       )}
       {dialog === 'library' && (

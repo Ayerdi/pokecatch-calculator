@@ -5,13 +5,13 @@ import { invest, isMaxed, searchMyTeam, searchUpgrades, UPGRADE_BUDGET, type Goa
 import { likelyNatures, sameNature } from '../core/natures.ts';
 import type { Owned } from '../core/owned.ts';
 import { isAbort, type SimPool } from '../core/pool.ts';
-import { clearDiff, NATURE_BUDGET, searchNatures, searchSwaps, SWAP_BUDGET, type NatureRow, type OnProgress, type Runner, type SwapResult } from '../core/search.ts';
+import { clearDiff, NATURE_BUDGET, ONE_NATURE_BUDGET, searchNature, searchNatures, searchSwaps, SWAP_BUDGET, type NatureOption, type NatureRow, type OnProgress, type Runner, type SwapResult } from '../core/search.ts';
 import { gemsToMax } from '../core/save.ts';
 import type { Simulator } from '../core/simulator.ts';
 import { num, pp, rate } from '../core/stats.ts';
 import { fastOf } from '../core/subs.ts';
 import { legalSwaps } from '../core/swaps.ts';
-import type { BestTeam, Conditions, Member, RunStats, Slot } from '../core/types.ts';
+import type { BestTeam, Conditions, Member, Nature, RunStats, Slot } from '../core/types.ts';
 import { Art } from './art.tsx';
 import { GoalPicker, Progress } from './bits.tsx';
 import { TeamStrip } from './Extras.tsx';
@@ -383,7 +383,7 @@ export function NatureSearch({ team, conditions, stateKey, dex, pool, blocked, r
       <div className="section-head"><h2 id="natures-title">Qué naturaleza le va a cada uno</h2></div>
       <p>Prueba en tu equipo las 20 naturalezas de cada Pokémon, que suben una estadística un 20 % y bajan otra un 20 %, y la neutra. Solo te propone cambios si con ellos ganas más con claridad.</p>
       <div className="swap-tools">
-        {set > 0 && <label className="check"><input type="checkbox" checked={keep} disabled={set === 6} onChange={e => setKeep(e.target.checked)} />Respetar las {set} que ya he puesto</label>}
+        {set > 0 && <label className="check"><input type="checkbox" checked={keep} disabled={set === 6} onChange={e => setKeep(e.target.checked)} />{set === 1 ? 'Respetar la que ya he puesto' : `Respetar las ${set} que ya he puesto`}</label>}
         {search.progress
           ? <button type="button" className="btn" onClick={search.cancel}>Cancelar</button>
           : <button type="button" className="btn btn-main" disabled={blocked || (keep && set === 6)} onClick={go}>Buscar naturalezas</button>}
@@ -417,6 +417,86 @@ export function NatureSearch({ team, conditions, stateKey, dex, pool, blocked, r
           </p>
         </>
       )}
+    </section>
+  );
+}
+
+/** Dentro de «Ajustar»: qué naturaleza le va a ese Pokémon contra este jefe, con el resto del equipo como está. */
+export function NatureAdvice({ team, slot, legal, focus, name, bossName, conditions, sim, pool, onPick }: {
+  team: Slot[]; slot: number; /** Seis Pokémon que pueden pelear juntos. */ legal: boolean; /** Se ha abierto para esto: baja hasta aquí. */ focus: boolean; name: string; bossName: string;
+  conditions: Conditions; sim: Simulator; pool: SimPool; onPick: (n: Nature | null) => void;
+}) {
+  const member = team[slot]!;
+  const [found, setFound] = useState<{ key: string; options: NatureOption[] } | null>(null);
+  const search = useSearch(pool, conditions);
+  // Ponerle una de las medidas no obliga a repetir: las cifras son las mismas.
+  const key = JSON.stringify([conditions, team.map((m, i) => (i === slot ? { ...m, nature: null } : m))]);
+  const options = found?.key === key ? found.options : null;
+  const known = !!options?.some(o => sameNature(o.nature, member.nature));
+  useEffect(() => {
+    if (!legal || known) return;
+    // Espera un poco: el nivel se escribe cifra a cifra.
+    const wait = setTimeout(async () => {
+      const result = await search.start((run, onProgress) => searchNature({ team: team as Member[], slot, run, onProgress }));
+      if (result) setFound({ key, options: result });
+    }, 300);
+    return () => { clearTimeout(wait); search.cancel(); };
+  }, [key, legal, known]);
+
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!focus) return;
+    const frame = requestAnimationFrame(() => section.current?.scrollIntoView({ block: 'start' }));
+    return () => cancelAnimationFrame(frame);
+  }, [focus]);
+
+  const title = <h3 className="group-title">Mejor naturaleza contra {bossName}</h3>;
+  if (!legal) {
+    const guesses: [string, Nature][] = likelyNatures(sim, member.id, conditions).slice(0, 2).map((n, i) => [i ? 'Para aguantar más' : 'Para pegar más', n]);
+    return (
+      <section className="nature-advice" aria-label="Mejor naturaleza" ref={section}>
+        {title}
+        <ul>
+          {guesses.map(([why, n]) => (
+            <li key={why} className="nature-option is-guess">
+              <span><span className="nature">{natureLabel(n)}</span><small>{why}</small></span>
+              {sameNature(n, member.nature) ? <small>Puesta</small> : <button type="button" className="btn" aria-label={`Poner ${natureSpoken(n)}`} onClick={() => onPick(n)}>Poner</button>}
+            </li>
+          ))}
+        </ul>
+        <p className="hint">Son orientativas y no llevan porcentaje: para medir las 20 hace falta un equipo de seis que pueda pelear.</p>
+      </section>
+    );
+  }
+  const now = options?.find(o => sameNature(o.nature, member.nature));
+  const top = options?.[0];
+  const close = (o: NatureOption) => clearDiff(o.run, top!.run).low <= 0;
+  const gain = now && top && clearDiff(now.run, top.run);
+  return (
+    <section className="nature-advice" aria-label="Mejor naturaleza" ref={section}>
+      {title}
+      {options && known && !search.progress && top && gain ? (
+        <>
+          <p role="status">
+            {now === top ? <>{name} ya lleva la que mejor le va.</>
+              : gain.low > 0 ? <>Con <b>{natureLabel(top.nature)}</b> el equipo sube <span className="tone-good">{pp(gain.mean)}</span> frente a la de ahora.</>
+              : <>Aquí la naturaleza de {name} casi no cambia el porcentaje. Si le vas a poner una, la primera es la que mejor sale.</>}
+          </p>
+          <ul>
+            {options.map(o => (
+              <li key={natureLabel(o.nature)} className="nature-option">
+                <span>
+                  <span className={o.nature ? 'nature' : 'nature is-neutral'}>{natureLabel(o.nature)}</span>
+                  {o !== top && close(o) && <small>Casi igual que la primera</small>}
+                </span>
+                <b>{rate(o.run.wins / o.run.trials)}</b>
+                {o === now ? <small>Puesta</small> : <button type="button" className="btn" aria-label={`Poner ${natureSpoken(o.nature)}`} onClick={() => onPick(o.nature)}>Poner</button>}
+              </li>
+            ))}
+          </ul>
+          <p className="hint">Es lo que gana el equipo entero en {num(ONE_NATURE_BUDGET.final)} combates si a {name} le pones cada una. Se han probado las 20 con los otros cinco como los tienes. Si cambias a otro, puede cambiar la mejor.</p>
+        </>
+      ) : <Status search={search} />}
     </section>
   );
 }

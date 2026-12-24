@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import type { Dex } from '../core/legality.ts';
 import type { BoostStat, Conditions, Game, Member, Slot } from '../core/types.ts';
+import type { SimPool } from '../core/pool.ts';
 import type { Simulator } from '../core/simulator.ts';
 import { num, pct } from '../core/stats.ts';
 import { Art, Types } from './art.tsx';
 import { Dialog } from './bits.tsx';
 import { BOOST } from '../core/natures.ts';
 import { natureLabel, natureSpoken, STAT } from './labels.ts';
+import { NatureAdvice } from './Search.tsx';
 
 const BONUSES = Array.from({ length: 11 }, (_, i) => i * 2);
 const bonusLabel = (n: number) => `+${n} %`;
@@ -24,7 +26,7 @@ function BonusSelect({ value, onChange, label }: { value: number | null; onChang
 }
 
 export function Team({ game, dex, team, issues, onPick, onEdit, onChange, onLibrary }: {
-  game: Game; dex: Dex; team: Slot[]; issues: string[]; onPick: (slot: number) => void; onEdit: (slot: number) => void;
+  game: Game; dex: Dex; team: Slot[]; issues: string[]; onPick: (slot: number) => void; onEdit: (slot: number, nature?: boolean) => void;
   onChange: (team: Slot[]) => void; onLibrary: () => void;
 }) {
   const set = (slot: number, value: Slot) => onChange(team.map((m, i) => (i === slot ? value : m)));
@@ -63,6 +65,7 @@ export function Team({ game, dex, team, issues, onPick, onEdit, onChange, onLibr
                 <small>Nv. {m.level ?? 100} · {m.rank ? `${m.rank} ★` : 'sin rango'}</small>
                 <span className={m.nature ? 'nature' : 'nature is-neutral'} aria-label={`Naturaleza ${natureSpoken(m.nature)}`}>{m.nature ? natureLabel(m.nature) : 'Naturaleza neutra'}</span>
               </button>
+              {!m.nature && <button type="button" className="slot-nature" onClick={() => onEdit(i, true)} aria-label={`¿Cuál le va mejor a ${s.name}?`}>¿Cuál le va mejor?</button>}
               <button type="button" className="slot-remove" aria-label={`Quitar ${s.name}`} onClick={() => set(i, null)}>×</button>
               <div className="slot-tools">
                 <button type="button" className="shiny" aria-pressed={m.shiny} aria-label={`${s.name} shiny`} onClick={() => set(i, { ...m, shiny: !m.shiny })}>
@@ -80,9 +83,10 @@ export function Team({ game, dex, team, issues, onPick, onEdit, onChange, onLibr
   );
 }
 
-export function MemberEditor({ game, dex, member, conditions, sim, onSave, onClose }: {
-  game: Game; dex: Dex; member: Member; conditions: Conditions; sim: Simulator; onSave: (m: Member) => void; onClose: () => void;
+export function MemberEditor({ game, dex, team, slot, legal, nature: focus, conditions, sim, pool, onSave, onClose }: {
+  game: Game; dex: Dex; team: Slot[]; slot: number; legal: boolean; nature: boolean; conditions: Conditions; sim: Simulator; pool: SimPool; onSave: (m: Member) => void; onClose: () => void;
 }) {
+  const member = team[slot]!;
   const s = dex.get(member.id)!;
   const sheet = sim.memberSheet(member, conditions);
   const [up, setUp] = useState<BoostStat | ''>(member.nature?.up ?? '');
@@ -135,6 +139,10 @@ export function MemberEditor({ game, dex, member, conditions, sim, onSave, onClo
         </div>
         {member.nature?.levels && <p className="hint">La tuya está a medio entrenar: {natureSpoken(member.nature)}. Si la cambias aquí, se pone al máximo.</p>}
         {!!up !== !!down && <p className="hint hint-warn">Elige también la otra estadística: la naturaleza sube una y baja otra.</p>}
+        <NatureAdvice
+          team={team} slot={slot} legal={legal} focus={focus} name={s.name} bossName={dex.get(conditions.bossId)!.name} conditions={conditions} sim={sim} pool={pool}
+          onPick={n => { setUp(n?.up ?? ''); setDown(n?.down ?? ''); onSave({ ...member, nature: n }); }}
+        />
         <h3 className="group-title">Movimientos <span>{moves.length - member.ban.length} de {moves.length}</span></h3>
         <p className="hint">El juego elige el movimiento en cada turno. Desmarca los que tengas vetados. Si ninguno de los que quedan le hace efecto al jefe, usará Forcejeo.</p>
         <ul className="moves">
