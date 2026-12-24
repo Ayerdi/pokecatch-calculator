@@ -2,6 +2,7 @@
 // Uso: npm run data:search -- --workers=6 [--bosses=73831,717] [--seeds=equipos.json] [--force]
 // Guarda un resultado por jefe en .search/ y se puede cortar y reanudar.
 // Con --goal=fast busca el más rápido (menos tiempo por victoria, contando las derrotas) y guarda en .search-fast/.
+// Con --goal=short busca lo mismo con cinco y con cuatro, partiendo de los publicados, y guarda en .search-short/.
 //
 // Desde cada punto de partida prueba todos los cambios legales de un hueco (con sus naturalezas), las 20
 // naturalezas de cada miembro y los cambios de orden, y acepta el mejor si gana con claridad. Cuando ninguno
@@ -28,8 +29,8 @@ type Team = Gene[];
 /** Un punto de partida: solo los Pokémon, o también con sus naturalezas. */
 type Seed = number[] | { team: number[]; natures: (Nature | null)[] };
 const args = process.argv.slice(2);
-export type Goal = 'safe' | 'fast';
-export const outDir = (goal: Goal) => path.join(ROOT, goal === 'fast' ? '.search-fast' : '.search');
+export type Goal = 'safe' | 'fast' | 'short';
+export const outDir = (goal: Goal) => path.join(ROOT, goal === 'safe' ? '.search' : `.search-${goal}`);
 const opt = (name: string) => args.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 
 export interface Found {
@@ -39,7 +40,9 @@ export interface Found {
   battles: number; candidates: number; seconds: number;
 }
 
-function searchBoss(game: Game, bossId: number, seeds: Seed[], aim: Goal, say: (s: string) => void): Omit<Found, 'engineSha256'> {
+function searchBoss(game: Game, bossId: number, seeds: Seed[], goalName: Goal, say: (s: string) => void): Omit<Found, 'engineSha256'> {
+  const short = goalName === 'short';
+  const aim = short ? 'fast' : goalName;
   const sim = createSimulator(game, kernelModule());
   const dex = new Map(game.species.map(s => [s.id, s]));
   const c: Conditions = { bossId, stage: 6, phase: 'day', weather: 'zone' };
@@ -109,7 +112,7 @@ function searchBoss(game: Game, bossId: number, seeds: Seed[], aim: Goal, say: (
   let tracking: Team | null = null;
   const note = (alive: { team: Team; sum: number; n: number }[]) => {
     if (!tracking) return;
-    for (const x of alive) for (let i = 0; i < 6; i++) {
+    for (const x of alive) for (let i = 0; i < x.team.length; i++) {
       if (x.team[i].id !== tracking[i].id) merit.set(x.team[i].id, Math.max(merit.get(x.team[i].id) ?? -9, x.sum / x.n - (x.n < 20 ? 0.03 : 0)));
     }
   };
@@ -125,13 +128,13 @@ function searchBoss(game: Game, bossId: number, seeds: Seed[], aim: Goal, say: (
 
   function singles(t: Team, depth = 2): Team[] {
     const out: Team[] = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < t.length; i++) {
       for (const s of pool) {
         if (s.id === t[i].id || !legal(put(t, i, { id: s.id, nature: null }))) continue;
         for (const nature of naturesOf(s.id).slice(0, depth)) out.push(put(t, i, { id: s.id, nature }));
       }
       for (const nature of NATURES) out.push(put(t, i, { ...t[i], nature }));
-      for (let j = i + 1; j < 6; j++) { const x = [...t]; [x[i], x[j]] = [x[j], x[i]]; out.push(x); }
+      for (let j = i + 1; j < t.length; j++) { const x = [...t]; [x[i], x[j]] = [x[j], x[i]]; out.push(x); }
     }
     return out;
   }
@@ -144,8 +147,8 @@ function searchBoss(game: Game, bossId: number, seeds: Seed[], aim: Goal, say: (
     const from = mix();
     const out: Team[] = [];
     for (let tries = 0; out.length < n && tries < n * 30; tries++) {
-      const i = Math.floor(rnd() * 6);
-      const j = Math.floor(rnd() * 6);
+      const i = Math.floor(rnd() * t.length);
+      const j = Math.floor(rnd() * t.length);
       if (i === j) continue;
       const [a, b] = [pick(from), pick(from)];
       const x = put(put(t, i, { id: a.id, nature: pick(naturesOf(a.id).slice(0, 2)) }), j, { id: b.id, nature: pick(naturesOf(b.id).slice(0, 2)) });
@@ -168,12 +171,13 @@ function searchBoss(game: Game, bossId: number, seeds: Seed[], aim: Goal, say: (
   /** Dos naturalezas a la vez: hay ajustes que por separado no se notan. */
   function pairs(t: Team, n: number): Team[] {
     return Array.from({ length: n }, () => {
-      const i = Math.floor(rnd() * 6);
-      const j = (i + 1 + Math.floor(rnd() * 5)) % 6;
+      const i = Math.floor(rnd() * t.length);
+      const j = (i + 1 + Math.floor(rnd() * (t.length - 1))) % t.length;
       return put(put(t, i, { ...t[i], nature: pick(NATURES) }), j, { ...t[j], nature: pick(NATURES) });
     });
   }
-  function climb(t: Team): Team {
+  /** `late`: si al acabar los saltos sigue claramente por detrás, no merece la pena afinar. */
+  function climb(t: Team, late: (t: Team) => boolean = () => false): Team {
     keepPace(t);
     // Primero a saltos, con cribas cortas; cuando ya no avanza, con la criba completa.
     for (let step = 0; step < 14; step++) {
@@ -184,6 +188,7 @@ function searchBoss(game: Game, bossId: number, seeds: Seed[], aim: Goal, say: (
       t = next;
       keepPace(t);
     }
+    if (late(t)) return t;
     for (let step = 0; step < 25; step++) {
       const test = (list: Team[]) => list.find(x => better(t, x));
       tracking = t;
@@ -214,6 +219,38 @@ function searchBoss(game: Game, bossId: number, seeds: Seed[], aim: Goal, say: (
   const known = seeds.flatMap((s): Team[] => (Array.isArray(s)
     ? [dress(s), s.map(id => ({ id, nature: null }))]
     : [s.team.map((id, i) => ({ id, nature: s.natures[i] }))])).filter(legal);
+  if (short) {
+    const FINAL = 100_000, from = 50_000_000;
+    const perWin = (r: RunStats) => msOf(r) / Math.max(0.1, r.wins);
+    // Con quién se compara: el más rápido que ya hay, de seis.
+    const six = known.map(t => play(t, from, FINAL)).sort((a, b) => perWin(a) - perWin(b))[0];
+    const fits = (x: { r: RunStats }, n = FINAL) => x.r.wins / n >= six.wins / FINAL - 0.005;
+    const results: { from: string; team: Team; r: RunStats }[] = [];
+    let start = known;
+    for (const size of [5, 4]) {
+      const smaller = start.flatMap(t => t.map((_, i) => t.filter((_, k) => k !== i)));
+      keepPace(known[0]);
+      const team = climb(race(smaller, [[200, 8], [4000, 1]])[0], t => { const r = play(t, cursor, 4000); return perWin(r) > 1.06 * perWin(six); });
+      const r = play(team, from, FINAL);
+      results.push({ from: `${size}`, team, r });
+      // Quitar a uno sin más pierde menos victorias que buscar solo tiempo.
+      const near = smaller.map(x => ({ x, r: play(x, cursor, 4000) })).sort((a, b) => Number(fits(b, 4000)) - Number(fits(a, 4000)) || perWin(a.r) - perWin(b.r)).slice(0, 3);
+      cursor += 4000;
+      for (const { x } of near) results.push({ from: `${size}, quitando`, team: x, r: play(x, from, FINAL) });
+      say(`${size}: ${(r.wins / FINAL * 100).toFixed(2)} %, ${(perWin(r) / 1000).toFixed(1)} s (con seis ${(six.wins / FINAL * 100).toFixed(2)} %, ${(perWin(six) / 1000).toFixed(1)} s)`);
+      if (perWin(r) > 1.03 * perWin(six)) break;
+      start = [team, ...smaller.slice(0, 6)];
+    }
+    // Manda el tiempo, sin perder más de medio punto. Si ninguno vale, queda el que más se acerca.
+    results.sort((a, b) => Number(fits(b)) - Number(fits(a)) || perWin(a.r) - perWin(b.r));
+    const [top] = results;
+    return {
+      method: SEARCH_METHOD, bossId, team: top.team.map(g => g.id), natures: top.team.map(g => g.nature),
+      validation: { trials: FINAL, wins: top.r.wins, damage: top.r.damage / FINAL, rounds: top.r.rounds / FINAL, ms: Math.round(perWin(top.r)) },
+      starts: results.map(x => ({ from: x.from, team: x.team.map(g => g.id), wins: x.r.wins, trials: FINAL, rounds: x.r.rounds / FINAL })),
+      battles, candidates, seconds: Math.round((Date.now() - began) / 1000),
+    };
+  }
   const locals: { from: string; team: Team }[] = [];
   const ban = new Set<number>();
   let level = 0;
@@ -259,7 +296,7 @@ if (!isMainThread && workerData?.search) {
     parentPort!.postMessage({ done: searchBoss(game, bossId, seeds, aim, text => parentPort!.postMessage({ bossId, text })) });
   });
 } else if (import.meta.main) {
-  const aim: Goal = opt('goal') === 'fast' ? 'fast' : 'safe';
+  const aim: Goal = opt('goal') === 'fast' ? 'fast' : opt('goal') === 'short' ? 'short' : 'safe';
   const OUT = outDir(aim);
   fs.mkdirSync(OUT, { recursive: true });
   const sha = dataSha();
@@ -285,7 +322,7 @@ if (!isMainThread && workerData?.search) {
       if (bossId === undefined) { void worker.terminate(); ok(); return; }
       const t = best.teams.find((x: any) => x.bossId === bossId);
       const last = fs.existsSync(fileOf(bossId)) ? read(fileOf(bossId)) as Found : null;
-      const own = [t, aim === 'fast' && t.fast, last].filter(Boolean).map(x => (x.natures ? { team: x.team, natures: x.natures } : x.team));
+      const own = [t, aim !== 'safe' && t.fast, aim !== 'short' && last].filter(Boolean).map(x => (x.natures ? { team: x.team, natures: x.natures } : x.team));
       worker.postMessage({ bossId, aim, seeds: [...own, ...(extra[bossId] ?? [])] });
     };
     worker.on('error', no);

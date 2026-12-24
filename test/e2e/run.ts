@@ -718,6 +718,22 @@ async function fewer() {
   await page.setViewportSize({ width: 390, height: 844 });
   await noOverflow(page, 'cinco');
   step(`de cuatro (${before} %) a cinco (${promised}), la cifra prometida`);
+  // En «Mejores equipos», los que van con menos se cargan enteros y dan la misma cifra.
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.goto(`${URL_}#/equipos`);
+  await page.getByRole('button', { name: 'Más rápido' }).click();
+  const row = page.locator('.best-list > li').filter({ hasText: /Con [45] basta/ }).first();
+  const [name, listed, size] = [await row.locator('h2').innerText(), await row.locator('.best-rate b').innerText(), Number((await row.innerText()).match(/Con ([45]) basta/)![1])];
+  await row.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1500);
+  await row.screenshot({ path: path.join(OUT, 'equipos-cinco.png') });
+  await row.getByRole('button', { name: `Cargar el equipo contra ${name}`, exact: true }).click();
+  await settled(page);
+  assert.equal(await page.locator('.slot-empty').count(), 6 - size);
+  assert.equal(await page.locator('.big-rate').innerText(), listed);
+  assert.match(await page.locator('.advised').innerText(), new RegExp(`Con ${size} basta`));
+  await page.locator('.advised').screenshot({ path: path.join(OUT, 'simular-cinco.png') });
+  step(`${name} con ${size}: ${listed}, como en el listado`);
   await page.context().close();
 }
 

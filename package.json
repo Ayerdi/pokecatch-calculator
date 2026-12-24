@@ -1,6 +1,6 @@
 {
   "name": "pokecatch-calculator",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "private": true,
   "type": "module",
   "description": "Calculadora de combate de PokéCatch: simula tu equipo contra los jefes Élite VI y las incursiones Mega, en el navegador.",

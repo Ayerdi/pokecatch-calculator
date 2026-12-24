@@ -2,6 +2,10 @@
 
 Lo que cambia para quien usa la calculadora. La web enseña este mismo archivo en «Novedades».
 
+## 1.20 · 24 de diciembre de 2026
+
+- **Con cinco basta:** en «Más rápido» ya salen equipos de menos de seis. He buscado desde cero equipos de cinco y de cuatro contra los 75 jefes en Élite VI. En diez se gana tiempo yendo con cinco: Raikou, Regirock, Jirachi, Uxie, Mesprit, Victini, Shaymin y tres formas de Deoxys. Ahorras entre 1 y 7 segundos por victoria y te evitas subir a uno. Con cuatro no compensa en ninguno.
+
 ## 1.19 · 24 de diciembre de 2026
 
 - **El mejor equipo, al elegir jefe:** en «Simular» lo tienes siempre debajo del jefe, con su porcentaje, lo que tarda y sus naturalezas. Si hay otro claramente más rápido, salen los dos. Antes solo aparecía si llevabas uno distinto, y había que ir a «Mejores equipos» para ver el rápido.

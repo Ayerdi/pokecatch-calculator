@@ -127,7 +127,8 @@ La web lee la versión que sirve el juego y avisa si va por delante de `meta.jso
 npm run data:import -- /ruta/a/pokecacth --version=v0.6.311 --build=3d4b31f6fd
 npm run data:search -- --workers=6   # busca los equipos; se puede cortar y reanudar
 npm run data:search -- --goal=fast --workers=6   # lo mismo, pero el que menos tiempo cuesta por victoria
-npm run data:publish-best
+npm run data:search -- --goal=short --workers=6  # el más rápido con cinco o cuatro, si pierde menos de medio punto
+npm run data:publish-best             # con -- --goal=short publica solo esa búsqueda
 npm run data:measure -- 10000 4      # combates por equipo e hilos
 npm run data:subs -- --workers=6     # sustitutos de cada Pokémon; se puede cortar y reanudar
 npm run data:check-best -- --workers=6 # comprueba que ningún botón los mejora

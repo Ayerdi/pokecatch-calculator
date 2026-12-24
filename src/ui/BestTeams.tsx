@@ -136,7 +136,7 @@ export function BestTeams({ game, dex, teams: all, own, goal, onGoal, onLoad }: 
                   <div className="best-source">
                     {time ? <small className="best-time"><b>{clock(time.perWin)}</b> por victoria, a ×3</small> : t.search && <small>{num(m.rounds, 1)} rondas de media</small>}
                     {t.team.length < 6 && <small>Con {t.team.length} basta</small>}
-                    {fast && <small>{saved >= 1 ? `${clock(saved)} menos que el más seguro` : safe.fast ? 'Tarda lo mismo que el más seguro' : 'El más seguro ya es rápido'}</small>}
+                    {fast && <small>{saved >= 1000 ? `${clock(saved)} menos que el más seguro` : safe.fast ? 'Casi lo mismo que el más seguro' : 'El más seguro ya es rápido'}</small>}
                     {own && <small className="best-owned">{owned(t) === t.team.length ? 'Los tienes todos' : `Tienes ${owned(t)} de ${t.team.length}`}</small>}
                     {t.search && <small>{num(t.search.candidates)} equipos probados</small>}
                   </div>

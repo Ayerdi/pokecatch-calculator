@@ -5,4 +5,5 @@ dist/
 .DS_Store
 .search/
 .search-fast/
+.search-short/
 native/target/

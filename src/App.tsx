@@ -325,6 +325,7 @@ function App({ game, meta, best, dex }: Data) {
                         <h3>{kind}</h3>
                         <p><b>{rate(m.wins / m.trials)}</b> de victorias</p>
                         {time && <p>{clock(time.perWin)} por victoria</p>}
+                        {t.team.length < 6 && <p>Con {t.team.length} basta</p>}
                       {isOn(t)
                         ? <span className="advised-on">Es el que tienes puesto</span>
                         : <button type="button" className={i ? 'btn' : 'btn btn-main'} aria-label={i ? 'Usar el rápido' : 'Usar el seguro'} onClick={() => void (usualFight ? loadBest(t, 'load') : applyTeam(bestTeamMembers(t)))}>Usar este</button>}
