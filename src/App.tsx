@@ -9,7 +9,8 @@ import { num } from './core/stats.ts';
 import { variantOf, withSub } from './core/subs.ts';
 import type { BestTeam, Conditions, Game, Member, Meta, Phase, RunStats, Slot, Sub } from './core/types.ts';
 import { Art, Types } from './ui/art.tsx';
-import { BestTeams, type Goal } from './ui/BestTeams.tsx';
+import type { Goal } from './core/my-team.ts';
+import { BestTeams } from './ui/BestTeams.tsx';
 import { Changelog, VERSION } from './ui/Changelog.tsx';
 import { Compare, Library, type SavedTeam } from './ui/Extras.tsx';
 import { MyPc } from './ui/MyPc.tsx';
@@ -235,7 +236,7 @@ function App({ game, meta, best, dex }: Data) {
 
       {outdated && <p className="notice" role="status">El juego se ha actualizado después de {meta.gameVersion}, la última versión que hemos revisado. Si ha cambiado algo del combate, estas cifras pueden no cuadrar.</p>}
       {route === 'equipos' && <BestTeams game={game} dex={dex} teams={best} own={own} goal={goal} onGoal={setGoal} onLoad={loadBest} />}
-      {route === 'pc' && <MyPc game={game} dex={dex} box={box} onImport={importSave} onForget={forget} bossId={boss.id}
+      {route === 'pc' && <MyPc game={game} dex={dex} box={box} onImport={importSave} onForget={forget} bossId={boss.id} goal={goal} onGoal={setGoal}
         onSearch={bossId => {
           const next = { ...state, conditions: { ...conditions, bossId, stage: 6, weather: 'zone' } };
           booted.current = true;
@@ -305,7 +306,7 @@ function App({ game, meta, best, dex }: Data) {
             <div className="details">
               {!own && outcome && !stale && <Breakdown outcome={outcome} dex={dex} bossHp={sheet.hp} />}
               <MyTeamSearch
-                request={mineRequest} onRequestDone={() => setMineRequest(0)}
+                request={mineRequest} onRequestDone={() => setMineRequest(0)} goal={goal} onGoal={setGoal}
                 own={own} sim={sim} recommended={recommended} bossName={bossSpecies.name} conditions={conditions} dex={dex} pool={pool} blocked={busy} onApply={applyTeam}
               />
               {own && outcome && !stale && <Breakdown outcome={outcome} dex={dex} bossHp={sheet.hp} />}

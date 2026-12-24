@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import type { Goal } from '../core/my-team.ts';
 import type { RunStats } from '../core/types.ts';
 
 export function Dialog({ title, onClose, children, className = '' }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
@@ -26,6 +27,14 @@ export function Dialog({ title, onClose, children, className = '' }: { title: st
   );
 }
 
+const GOALS = [['safe', 'Más seguro'], ['fast', 'Más rápido']] as const;
+export function GoalPicker({ goal, onGoal }: { goal: Goal; onGoal: (g: Goal) => void }) {
+  return (
+    <div className="segmented" role="group" aria-label="Qué equipo prefieres">
+      {GOALS.map(([k, label]) => <button key={k} type="button" aria-pressed={goal === k} onClick={() => onGoal(k)}>{label}</button>)}
+    </div>
+  );
+}
 export interface Tally { wins: number; close: number }
 /** Reparte 100 marcas: victorias, derrotas con el jefe por debajo del 10 % de vida y el resto. */
 export function tally(run: RunStats | null): Tally | null {

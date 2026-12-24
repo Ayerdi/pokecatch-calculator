@@ -1,9 +1,12 @@
+import { actsMs, INTRO_MS } from './clock.ts';
 import { isLegend, slotBlock, teamIssues, type Dex } from './legality.ts';
 import type { OnProgress, Runner } from './search.ts';
 import { NATURES, raises, sameNature } from './natures.ts';
 import { gemsToMax } from './save.ts';
 import type { Member, Nature, RunStats } from './types.ts';
 
+/** `safe`: el que gana más veces. `fast`: el que menos tiempo cuesta por victoria, contando los combates perdidos. */
+export type Goal = 'safe' | 'fast';
 export interface MyTeam { team: Member[]; run: RunStats }
 export const MY_TEAM_BUDGET = {
   starts: 2, steps: 12, doubles: 2500, fresh: 2000,
@@ -14,7 +17,21 @@ type Rounds = number[][];
 
 const natureKey = ({ nature: n }: Member) => (n ? [n.up, n.down, ...Object.entries(n.levels ?? {})].join('-') : '');
 /** Lo que comparten las dos búsquedas: eliminatorias con las mismas tiradas para todos y comprobación en tiradas nuevas. */
-function arena(run: Runner, budget: { blocks: number; block: number }) {
+function arena(run: Runner, budget: { blocks: number; block: number }, aim: Goal = 'safe') {
+  // El tiempo por victoria es un cociente. `pace` son las victorias por milisegundo del equipo actual, y puntúa mejor
+  // el que en el mismo tiempo gana más de lo que daría ese ritmo.
+  let pace = 0;
+  const lost = (r: RunStats) => (aim === 'fast' ? (pace * msOf(r)) / r.trials : 0);
+  const value = (r: RunStats) => (aim === 'fast' ? (r.wins + 0.1 * r.damage) / r.trials - lost(r) : safeValue(r));
+  const goal = (r: RunStats) => (aim === 'fast' ? (r.wins + 0.02 * r.damage) / r.trials - lost(r) : safeGoal(r));
+  async function keepPace(t: Member[] | null) {
+    if (aim !== 'fast') return;
+    if (!t) { pace = 0; return; }
+    const [r] = await run([t], 3000, cursor, () => {});
+    cursor += 3000;
+    // Mientras el equipo pierde casi siempre, lo que más tiempo ahorra es ganar: hasta el 30 % solo cuentan las victorias.
+    if (pace || r.wins > 0.3 * r.trials) pace = r.wins / msOf(r);
+  }
   let cursor = 7_000_000;
   let tried = 0;
   const keyOf = (t: Member[]) => t.map(m => `${m.id}/${m.rank}/${m.level ?? 100}/${m.shiny && m.bonus}/${natureKey(m)}/${m.ban}`).join();
@@ -46,27 +63,32 @@ function arena(run: Runner, budget: { blocks: number; block: number }) {
     }
     return null;
   }
-  return { race, firstBetter, tried: () => tried };
+  return { race, firstBetter, keepPace, tried: () => tried };
 }
+/** Lo que duran esos combates a ×3. El motor de reserva no cuenta las acciones: ahí se estima por las rondas. */
+const msOf = (r: RunStats) => r.trials * INTRO_MS + (r.acts ? actsMs(r.acts[0], 3) + actsMs(r.acts[1], 3) : r.rounds * ROUND_MS);
+const ROUND_MS = 2500;
 /** Victorias primero. El daño ordena a los que aún pierden y las rondas a los que ya ganan siempre. */
-const value = (r: RunStats) => (r.wins + 0.5 * r.damage) / r.trials - (r.rounds / r.trials) * 2e-4;
-const goal = (r: RunStats) => (r.wins + 0.02 * r.damage) / r.trials - (r.rounds / r.trials) * 1e-5;
+const safeValue = (r: RunStats) => (r.wins + 0.5 * r.damage) / r.trials - (r.rounds / r.trials) * 2e-4;
+const safeGoal = (r: RunStats) => (r.wins + 0.02 * r.damage) / r.trials - (r.rounds / r.trials) * 1e-5;
 const put = (t: Member[], i: number, m: Member) => t.map((x, k) => (k === i ? m : x));
 
 /**
  * El mejor equipo de seis que sale de tus Pokémon, cada uno con el nivel, el rango y la naturaleza que tiene.
  * Parte de varios equipos distintos, prueba todos los cambios de un hueco y el orden, y cuando nada mejora prueba
- * cambios de dos en dos. Devuelve hasta dos, del que más gana al que menos. Vacío si no te llega para seis.
+ * cambios de dos en dos. Devuelve hasta dos, el que mejor cumple `aim` primero. Vacío si no te llega para seis.
  */
-export async function searchMyTeam({ fighters, seeds, bossId, dex, run, onProgress = () => {}, budget = MY_TEAM_BUDGET }: {
+export async function searchMyTeam({ fighters, seeds, bossId, dex, run, aim = 'safe', onProgress = () => {}, budget = MY_TEAM_BUDGET }: {
   /** De más a menos fuerte: con ese orden se completan los equipos de partida. */
-  fighters: Member[]; seeds: Member[][]; bossId: number; dex: Dex; run: Runner; onProgress?: OnProgress; budget?: typeof MY_TEAM_BUDGET;
+  fighters: Member[]; seeds: Member[][]; bossId: number; dex: Dex; run: Runner; aim?: Goal; onProgress?: OnProgress; budget?: typeof MY_TEAM_BUDGET;
 }): Promise<{ teams: MyTeam[]; tried: number }> {
-  const { race, firstBetter, tried } = arena(run, budget);
+  const { race, firstBetter, keepPace, tried } = arena(run, budget, aim);
   let random = 20261223 + bossId;
   const rnd = () => { random = (Math.imul(random, 1664525) + 1013904223) >>> 0; return random / 2 ** 32; };
   const pick = <T>(list: T[]) => list[Math.floor(rnd() * list.length)];
   const setOf = (t: Member[]) => t.map(m => m.id).sort((a, b) => a - b).join();
+  /** Con cero victorias no hay tiempo que comparar: manda el que más cerca se queda. */
+  const order = (a: RunStats, b: RunStats) => (aim === 'fast' && a.wins && b.wins ? msOf(a) / a.wins - msOf(b) / b.wins : safeGoal(b) - safeGoal(a));
   const legal = (t: Member[]) => !teamIssues(t, bossId, dex).length;
 
   // Lo mejor que ha dado cada Pokémon al entrar en algún equipo.
@@ -103,6 +125,7 @@ export async function searchMyTeam({ fighters, seeds, bossId, dex, run, onProgre
     let quick = true;
     for (let step = 0; step < budget.steps; step++) {
       say(step);
+      await keepPace(t);
       let next = await firstBetter(t, await race(singles(t), quick ? budget.jump : budget.single, learn(t)));
       if (!next && quick) { quick = false; next = await firstBetter(t, await race(singles(t), budget.single, learn(t))); }
       if (!next) { const pairs = doubles(t); if (pairs.length) next = await firstBetter(t, await race(pairs, budget.pair)); }
@@ -118,6 +141,12 @@ export async function searchMyTeam({ fighters, seeds, bossId, dex, run, onProgre
     return t;
   }
 
+  /** Por tiempo y no por victorias: si no, el más seguro taparía al más rápido de los de partida. */
+  async function quickest(list: Member[][]): Promise<Member[]> {
+    const runs = await run(list, 2000, 6_000_000, () => {});
+    const at = runs.map((r, i) => ({ r, t: list[i] })).sort((a, b) => order(a.r, b.r));
+    return at[0].t;
+  }
   const first = [...seeds, []].map(fill).filter(t => t.length === 6 && legal(t));
   if (!first.length) return { teams: [], tried: 0 };
   const locals: Member[][] = [];
@@ -129,15 +158,21 @@ export async function searchMyTeam({ fighters, seeds, bossId, dex, run, onProgre
     const from = mix().filter(m => !ban.has(m));
     const options = k === 0 ? first : from.length < 6 ? [] : some(budget.fresh, () => Array.from({ length: 6 }, () => pick(from)));
     if (!options.length) break;
-    const t = await climb((await race(options, [[8, 200], [40, 30], [300, 1]]))[0], say);
+    await keepPace(null);
+    const start = k === 0 && aim === 'fast' ? await quickest(options) : (await race(options, [[8, 200], [40, 30], [300, 1]]))[0];
+    const t = await climb(start, say);
     for (const m of t) if (isMega(m) || isBig(m)) ban.add(m);
     locals.push(t);
   }
   onProgress(0.97, 'Midiendo los finalistas');
   const seen = new Set<string>();
-  const finalists = locals.filter(t => !seen.has(setOf(t)) && !!seen.add(setOf(t)));
+  // Los de partida también se miden: buscar el más rápido nunca puede acabar en uno más lento que los que ya tenías.
+  const finalists = [...locals, ...(aim === 'fast' ? first : [])].filter(t => !seen.has(setOf(t)) && !!seen.add(setOf(t)));
   const runs = await run(finalists, budget.final, 0, () => {});
-  return { teams: finalists.map((team, i) => ({ team, run: runs[i] })).sort((a, b) => goal(b.run) - goal(a.run)), tried: tried() };
+  const teams = finalists.map((team, i) => ({ team, run: runs[i] })).sort((a, b) => order(a.run, b.run)).slice(0, budget.starts);
+  // Como segunda opción rápida no vale uno mucho más lento.
+  const slow = (r: RunStats) => aim === 'fast' && teams[0].run.wins > 0 && (!r.wins || msOf(r) / r.wins > 1.5 * msOf(teams[0].run) / teams[0].run.wins);
+  return { teams: teams.filter(t => !slow(t.run)), tried: tried() };
 }
 
 export const isMaxed = (m: Member) => m.rank === 5 && (m.level ?? 100) === 100;
@@ -204,7 +239,7 @@ export async function searchUpgrades({ team, fighters, raisable, likely, bossId,
     const tests = await run(short, budget.final, 8_000_000 + step * budget.final, () => {});
     const scored = short.map((t, i) => {
       const to = entrant(t);
-      return { t, to, wins: tests[i].wins / budget.final, v: goal(tests[i]) - cost(to) };
+      return { t, to, wins: tests[i].wins / budget.final, v: safeGoal(tests[i]) - cost(to) };
     }).sort((a, b) => b.v - a.v);
     const next = await firstBetter(current, scored.map(x => x.t));
     if (!next) break;

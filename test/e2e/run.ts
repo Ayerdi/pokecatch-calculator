@@ -458,6 +458,37 @@ async function pc() {
   await shot(calc, 'equipo-mio', false);
   step(`mi mejor equipo: ${promised}, la misma cifra al usarlo`);
 
+  // El más rápido: parte del seguro, los compara, y al cambiar de uno a otro no hay que buscar otra vez.
+  const mineRows = calc.locator('.mine-list').first().locator(':scope > li');
+  const panel = calc.locator('.panel', { has: calc.locator('#mine-title') });
+  const seconds = async () => {
+    const [, min, s] = /(?:(\d+) min)?\s*(?:(\d+) s)? por victoria/.exec(await mineRows.first().innerText())!;
+    return Number(min ?? 0) * 60 + Number(s ?? 0);
+  };
+  const safest = await seconds();
+  await panel.getByRole('button', { name: 'Más rápido' }).click();
+  assert.equal(await calc.locator('.mine-list').count(), 0);
+  await panel.getByRole('button', { name: 'Buscar mi mejor equipo' }).click();
+  await calc.waitForSelector('.mine-list > li', { timeout: 180_000 });
+  assert.match(await mineRows.first().innerText(), /El más rápido/);
+  const quickest = await seconds();
+  assert.ok(quickest > 0 && quickest <= safest, `${quickest} s frente a ${safest} s`);
+  assert.match(await panel.innerText(), /menos que con el más seguro|tarda casi lo mismo que el más rápido|quédate con el más rápido/);
+  assert.equal(await calc.locator('.upgrades').count(), 0);
+  await panel.screenshot({ path: path.join(OUT, 'mi-mas-rapido.png') });
+  await calc.setViewportSize({ width: 390, height: 844 });
+  await noOverflow(calc, 'mi más rápido');
+  await panel.screenshot({ path: path.join(OUT, 'movil-mi-mas-rapido.png') });
+  await calc.setViewportSize({ width: 1360, height: 900 });
+  const quickRate = await mineRows.first().locator('.mine-rate b').innerText();
+  await mineRows.first().getByRole('button').click();
+  await settled(calc);
+  assert.equal(await calc.locator('.big-rate').innerText(), quickRate);
+  await panel.getByRole('button', { name: 'Más seguro' }).click();
+  assert.equal(await seconds(), safest);
+  await calc.waitForSelector('.upgrades');
+  step(`mi equipo más rápido: ${quickest} s por victoria, el seguro ${safest} s`);
+
   // Pegando: una partida cortada avisa, y una buena sustituye a la anterior.
   const best = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../public/data/best-teams.json'), 'utf8')).teams.find((t: any) => t.bossId === 73801);
   await calc.goto(`${URL_}#/pc`);

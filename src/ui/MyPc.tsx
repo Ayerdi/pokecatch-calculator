@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Dex } from '../core/legality.ts';
+import type { Goal } from '../core/my-team.ts';
 import { bookmarklet, GAME_ORIGIN, SAVE_KEY, strength, type Box } from '../core/save.ts';
 import { num } from '../core/stats.ts';
 import type { Game, Member } from '../core/types.ts';
 import { Art } from './art.tsx';
+import { GoalPicker } from './bits.tsx';
 import { fold, natureShort, natureSpoken, REGION } from './labels.ts';
 
 /** «Nv. 72 · 3 ★ · ✦ +14 %»: lo que cambia entre tu copia y la de referencia. */
@@ -19,8 +21,8 @@ export function Copy({ m }: { m: Member }) {
 const COPY_LINE = `copy(localStorage.getItem('${SAVE_KEY}'))`;
 const site = () => `${location.origin}${location.pathname}`;
 
-export function MyPc({ game, dex, box, bossId, onSearch, onImport, onForget }: {
-  game: Game; dex: Dex; box: Box | null; bossId: number; onSearch: (bossId: number) => void; onImport: (text: string) => string | null; onForget: () => void;
+export function MyPc({ game, dex, box, bossId, goal, onGoal, onSearch, onImport, onForget }: {
+  game: Game; dex: Dex; box: Box | null; bossId: number; goal: Goal; onGoal: (g: Goal) => void; onSearch: (bossId: number) => void; onImport: (text: string) => string | null; onForget: () => void;
 }) {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +68,7 @@ export function MyPc({ game, dex, box, bossId, onSearch, onImport, onForget }: {
       {box && strongest && (
         <section className="panel" aria-labelledby="pc-next">
           <h2 id="pc-next">¿A quién quieres ganar?</h2>
-          <p>Elige jefe y te busco los seis de los tuyos que más le ganan.</p>
+          <p>{goal === 'fast' ? 'Elige jefe y te busco los seis de los tuyos con los que menos tardas en conseguir cada victoria.' : 'Elige jefe y te busco los seis de los tuyos que más le ganan.'}</p>
           <form className="swap-tools" onSubmit={e => { e.preventDefault(); onSearch(target); }}>
             <label className="inline-field">Jefe
               <select value={target} onChange={e => setTarget(Number(e.target.value))}>
@@ -77,6 +79,7 @@ export function MyPc({ game, dex, box, bossId, onSearch, onImport, onForget }: {
                 ))}
               </select>
             </label>
+            <GoalPicker goal={goal} onGoal={onGoal} />
             <button type="submit" className="btn btn-main">Buscar mi mejor equipo</button>
           </form>
         </section>

@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { clock, teamTime } from '../core/clock.ts';
 import type { Dex } from '../core/legality.ts';
+import type { Goal } from '../core/my-team.ts';
 import { bestTeamMembers } from '../core/share.ts';
 import { num, rate, wilson } from '../core/stats.ts';
 import { fastOf } from '../core/subs.ts';
 import type { Owned } from '../core/owned.ts';
 import type { BestTeam, Game, Sub } from '../core/types.ts';
 import { Art, Types } from './art.tsx';
+import { GoalPicker } from './bits.tsx';
 import { TeamStrip } from './Extras.tsx';
 import { fold, natureShort, natureSpoken } from './labels.ts';
 
@@ -55,9 +57,6 @@ function Subs({ t, dex, boss, own, onLoad }: { t: BestTeam; dex: Dex; boss: stri
   );
 }
 
-const GOALS = [['safe', 'Más seguro'], ['fast', 'Más rápido']] as const;
-export type Goal = (typeof GOALS)[number][0];
-
 export function BestTeams({ game, dex, teams: all, own, goal, onGoal, onLoad }: {
   game: Game; dex: Dex; teams: BestTeam[]; own: Owned | null; goal: Goal; onGoal: (g: Goal) => void; onLoad: OnLoad;
 }) {
@@ -91,9 +90,7 @@ export function BestTeams({ game, dex, teams: all, own, goal, onGoal, onLoad }: 
         </p>}
       </header>
       <div className="best-goal">
-        <div className="segmented" role="group" aria-label="Qué equipo prefieres">
-          {GOALS.map(([k, label]) => <button key={k} type="button" aria-pressed={goal === k} onClick={() => onGoal(k)}>{label}</button>)}
-        </div>
+        <GoalPicker goal={goal} onGoal={onGoal} />
         <p>{fast
           ? 'El que menos tiempo te cuesta por victoria, contando los combates que pierdes. Suele ganar algo menos.'
           : 'El que gana más veces. Entre los que ganan siempre, el que lo hace en menos rondas.'}</p>

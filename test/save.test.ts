@@ -5,6 +5,7 @@ import { kernelModule } from '../scripts/kernel-file.ts';
 import { ownedBox } from '../src/core/owned.ts';
 import { isMaxed, MY_TEAM_BUDGET, searchMyTeam, searchUpgrades } from '../src/core/my-team.ts';
 import { boostAt, likelyNatures } from '../src/core/natures.ts';
+import { fightTime } from '../src/core/clock.ts';
 import { bookmarklet, gemsToMax, natureFrom, readSave } from '../src/core/save.ts';
 import { searchSwaps } from '../src/core/search.ts';
 import { decodeState, encodeState, newMember } from '../src/core/share.ts';
@@ -121,6 +122,15 @@ test('el mejor equipo con los tuyos es legal, usa tus copias y encuentra el que 
   const short = all.map(t => ({ t, v: value(sim.run(t, c, 9_000_000, 12, false)) })).sort((a, b) => b.v - a.v).slice(0, 40);
   const top = Math.max(...short.map(x => sim.run(x.t, c, 0, 4000, false).wins / 4000));
   assert.ok(best.run.wins / best.run.trials > top - 0.03, `${best.run.wins / best.run.trials} frente a ${top}`);
+  // El más rápido: ninguna combinación tarda claramente menos, y partiendo del seguro nunca acaba en uno más lento.
+  const { teams: [quick] } = await searchMyTeam({ fighters: own.fighters, seeds: [best.team], aim: 'fast', bossId: c.bossId, dex, run, budget });
+  assert.deepEqual(teamIssues(quick.team, c.bossId, dex), []);
+  const time = (t: Member[], n: number, from: number) => fightTime(sim.run(t, c, from, n, false), 3)?.perWin ?? Infinity;
+  const quickest = all.map(t => ({ t, v: time(t, 60, 9_000_000) })).sort((a, b) => a.v - b.v).slice(0, 40);
+  const least = Math.min(...quickest.map(x => time(x.t, 4000, 0)));
+  const got = fightTime(quick.run, 3)!.perWin;
+  assert.ok(got < least * 1.05, `${got} frente a ${least}`);
+  assert.ok(got <= fightTime(best.run, 3)!.perWin);
   assert.deepEqual((await searchMyTeam({ fighters: own.fighters.slice(0, 4), seeds: [], bossId: c.bossId, dex, run, budget })).teams, []);
 });
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { clock, FASTER, fightTime, teamTime } from '../core/clock.ts';
 import type { Dex } from '../core/legality.ts';
-import { invest, isMaxed, searchMyTeam, searchUpgrades, UPGRADE_BUDGET, type MyTeam, type Upgrade } from '../core/my-team.ts';
+import { invest, isMaxed, searchMyTeam, searchUpgrades, UPGRADE_BUDGET, type Goal, type MyTeam, type Upgrade } from '../core/my-team.ts';
 import { likelyNatures, sameNature } from '../core/natures.ts';
 import type { Owned } from '../core/owned.ts';
 import { isAbort, type SimPool } from '../core/pool.ts';
@@ -8,10 +9,11 @@ import { clearDiff, NATURE_BUDGET, searchNatures, searchSwaps, SWAP_BUDGET, type
 import { gemsToMax } from '../core/save.ts';
 import type { Simulator } from '../core/simulator.ts';
 import { num, pp, rate } from '../core/stats.ts';
+import { fastOf } from '../core/subs.ts';
 import { legalSwaps } from '../core/swaps.ts';
 import type { BestTeam, Conditions, Member, RunStats, Slot } from '../core/types.ts';
 import { Art } from './art.tsx';
-import { Progress } from './bits.tsx';
+import { GoalPicker, Progress } from './bits.tsx';
 import { TeamStrip } from './Extras.tsx';
 import { natureLabel, natureSpoken } from './labels.ts';
 
@@ -59,19 +61,32 @@ function Status({ search }: { search: Search }) {
 }
 const names = (list: string[]) => new Intl.ListFormat('es', { type: 'conjunction' }).format(list);
 
-export function MyTeamSearch({ request, onRequestDone, sim, own, recommended, bossName, conditions, dex, pool, blocked, onApply }: {
+/** Los dos equipos propios, comparados. Con poca diferencia no se dice que uno sea más rápido. */
+function versus(fast: RunStats, safe: RunStats): string | null {
+  const [a, b] = [perWin(fast), perWin(safe)];
+  if (!a || !b) return null;
+  if (fast.wins >= safe.wins) return `El más rápido gana lo mismo o más que el que salió como más seguro (${rate(fast.wins / fast.trials)} y ${rate(safe.wins / safe.trials)}): quédate con el más rápido.`;
+  if (1 - a / b < FASTER) return 'Tu equipo más seguro tarda casi lo mismo que el más rápido: quédate con el más seguro.';
+  return `Con el más rápido, cada victoria te cuesta ${clock(b - a)} menos que con el más seguro, y ganas el ${rate(fast.wins / fast.trials)} en lugar del ${rate(safe.wins / safe.trials)}.`;
+}
+interface Found { key: string; own: Owned; teams: MyTeam[]; tried: number }
+const perWin = (run: RunStats) => fightTime(run, 3)?.perWin ?? null;
+
+export function MyTeamSearch({ request, onRequestDone, goal, onGoal, sim, own, recommended, bossName, conditions, dex, pool, blocked, onApply }: {
   /** Mayor que 0 cuando se pide desde «Mis Pokémon»: la búsqueda arranca sola. */
-  request: number; onRequestDone: () => void;
+  request: number; onRequestDone: () => void; goal: Goal; onGoal: (g: Goal) => void;
   sim: Simulator; own: Owned | null; recommended: BestTeam | undefined; bossName: string; conditions: Conditions; dex: Dex; pool: SimPool; blocked: boolean;
   onApply: (team: Member[]) => void;
 }) {
-  const [found, setFound] = useState<{ key: string; own: Owned; teams: MyTeam[]; tried: number } | null>(null);
+  // Cada meta guarda su resultado: al cambiar de una a otra no hay que buscar otra vez.
+  const [found, setFound] = useState<Record<Goal, Found | null>>({ safe: null, fast: null });
   const [plan, setPlan] = useState<{ key: string; own: Owned; steps: Upgrade[]; goal: { from: Member[]; team: Member[]; run: RunStats } | null } | null>(null);
   const search = useSearch(pool, conditions);
   const key = Object.values(conditions).join();
   // La búsqueda es de un jefe concreto: si cambia, lo que haya en marcha ya no sirve.
-  useEffect(() => search.cancel, [key, own]);
+  useEffect(() => search.cancel, [key, own, goal]);
   const section = useRef<HTMLElement>(null);
+  const valid = (g: Goal) => (found[g]?.key === key && found[g].own === own ? found[g] : null);
   useEffect(() => {
     if (!request || blocked || !own) return;
     onRequestDone();
@@ -90,17 +105,21 @@ export function MyTeamSearch({ request, onRequestDone, sim, own, recommended, bo
     );
   }
   async function go(use = false) {
-    setFound(null);
-    setPlan(null);
     const mine = own!;
-    const seed = recommended?.team.map(id => mine.find(dex.get(id)!)).filter(m => m !== undefined) ?? [];
-    const result = await search.start((run, onProgress) => searchMyTeam({ fighters: mine.fighters, seeds: [seed], bossId: conditions.bossId, dex, run, onProgress }));
+    // Lo ya encontrado con la otra meta también es punto de partida.
+    const known = valid(goal === 'fast' ? 'safe' : 'fast')?.teams.map(t => t.team) ?? [];
+    setFound(f => ({ ...f, [goal]: null }));
+    if (goal === 'safe') setPlan(null);
+    const advised = recommended ? goal === 'fast' ? [fastOf(recommended), recommended] : [recommended] : [];
+    const seeds = [...advised.map(t => t.team.map(id => mine.find(dex.get(id)!)).filter(m => m !== undefined)), ...known];
+    const result = await search.start((run, onProgress) => searchMyTeam({ fighters: mine.fighters, seeds, aim: goal, bossId: conditions.bossId, dex, run, onProgress }));
     if (!result) return;
-    setFound({ key, own: mine, ...result });
+    setFound(f => ({ ...f, [goal]: { key, own: mine, ...result } }));
     const [best] = result.teams;
     if (!best) return;
     if (use) onApply(best.team);
-    if (best.run.wins / best.run.trials >= UPGRADE_BUDGET.enough) return;
+    // «A quién subir» busca ganar más veces: solo acompaña al más seguro.
+    if (goal === 'fast' || best.run.wins / best.run.trials >= UPGRADE_BUDGET.enough) return;
     const next = await search.start(async (run, onProgress) => {
       const likely = (id: number) => likelyNatures(sim, id, conditions);
       const steps = await searchUpgrades({ team: best.team, fighters: mine.fighters, raisable: mine.raisable, likely, bossId: conditions.bossId, dex, run, onProgress });
@@ -112,19 +131,28 @@ export function MyTeamSearch({ request, onRequestDone, sim, own, recommended, bo
     });
     if (next) setPlan({ key, own: mine, ...next });
   }
-  const current = found?.key === key && found.own === own ? found : null;
-  const advice = plan?.key === key && plan.own === own ? plan : null;
+  const fast = goal === 'fast';
+  const current = valid(goal);
+  const other = valid(fast ? 'safe' : 'fast');
+  const both = current?.teams[0] && other?.teams[0] ? fast ? { fast: current.teams[0].run, safe: other.teams[0].run } : { fast: other.teams[0].run, safe: current.teams[0].run } : null;
+  const contrast = both && versus(both.fast, both.safe);
+  const advice = !fast && plan?.key === key && plan.own === own ? plan : null;
   const upgrades = advice?.steps;
   const gems = (list: Member[]) => list.reduce((a, m) => a + gemsToMax(m), 0);
+  const ideal = recommended && (fast ? fastOf(recommended) : recommended).measured;
+  const idealTime = ideal && teamTime(ideal, 3);
   // La cifra publicada es de Élite VI, de día y con el clima de la zona.
   const usual = conditions.stage === 6 && conditions.weather === 'zone' && conditions.phase !== 'night';
   return (
     <section className="panel" aria-labelledby="mine-title" ref={section}>
       <div className="section-head"><h2 id="mine-title">El mejor equipo con los tuyos</h2></div>
-      <p>Busca entre los Pokémon de tu partida los seis que más ganan a {bossName}, tal como los tienes ahora.</p>
-      {search.progress
-        ? <button type="button" className="btn" onClick={search.cancel}>Cancelar</button>
-        : <button type="button" className="btn btn-main" disabled={blocked} onClick={() => void go()}>Buscar mi mejor equipo</button>}
+      <p>Busca entre los Pokémon de tu partida {fast ? `los seis con los que menos tardas en conseguir cada victoria contra ${bossName}, contando los combates que pierdes` : `los seis que más ganan a ${bossName}`}. Van tal como los tienes ahora.</p>
+      <div className="swap-tools">
+        <GoalPicker goal={goal} onGoal={onGoal} />
+        {search.progress
+          ? <button type="button" className="btn" onClick={search.cancel}>Cancelar</button>
+          : <button type="button" className="btn btn-main" disabled={blocked} onClick={() => void go()}>Buscar mi mejor equipo</button>}
+      </div>
       <Status search={search} />
       {current && !current.teams.length && <p className="hint hint-warn" role="status">Con lo que tienes no sale un equipo legal de seis.</p>}
       {current && current.teams.length > 0 && (
@@ -132,18 +160,21 @@ export function MyTeamSearch({ request, onRequestDone, sim, own, recommended, bo
           <ol className="mine-list" role="status">
             {current.teams.map(({ team, run }, i) => (
               <li key={i}>
-                <span className="mine-rate"><b>{rate(run.wins / run.trials)}</b><small>{i ? 'Otra opción' : 'El mejor'}</small></span>
+                <span className="mine-rate"><b>{rate(run.wins / run.trials)}</b><small>{i ? 'Otra opción' : fast ? 'El más rápido' : 'El más seguro'}</small>{perWin(run) && <small><strong>{clock(perWin(run)!)}</strong> por victoria</small>}</span>
                 <TeamStrip team={team} dex={dex} detail />
                 <button type="button" className={i ? 'btn' : 'btn btn-main'} onClick={() => onApply(team)} aria-label={`Usar el equipo que gana el ${rate(run.wins / run.trials)}`}>Usar este</button>
               </li>
             ))}
           </ol>
+          {contrast && <p>{contrast}</p>}
           {current.teams[0].run.wins / current.teams[0].run.trials < 0.01 && (
             <p>Con lo que tienes ahora, este jefe te gana casi siempre.{upgrades?.length ? ' Abajo tienes a quién subir para cambiarlo.' : ''}</p>
           )}
           <p className="hint">
             {num(current.tried)} equipos probados, y {num(current.teams[0].run.trials)} combates con cada uno de estos.
-            {usual && recommended?.measured && ` El recomendado, con los seis a tope, gana el ${rate(recommended.measured.wins / recommended.measured.trials)}.`}
+            El tiempo es a ×3 y cuenta los combates perdidos.
+            {usual && ideal && ` El recomendado, con los seis a tope, gana el ${rate(ideal.wins / ideal.trials)}${fast && idealTime ? ` y tarda ${clock(idealTime.perWin)}` : ''}.`}
+            {fast && !other && ' Busca también el más seguro y te digo cuánto ahorras.'}
             {' '}Van con la naturaleza que tienen: cuando elijas uno, mira más abajo cuál le iría mejor a cada uno. Puede haber otro equipo parecido que se haya escapado.
           </p>
           {upgrades && (

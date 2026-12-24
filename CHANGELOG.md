@@ -2,6 +2,10 @@
 
 Lo que cambia para quien usa la calculadora. La web enseña este mismo archivo en «Novedades».
 
+## 1.12 · 24 de diciembre de 2026
+
+- **Tu mejor equipo, seguro o rápido:** antes de pulsar «Buscar mi mejor equipo» eliges si quieres el que gana más veces o el que menos tiempo te cuesta por victoria. Ahora cada equipo lleva también su tiempo. Si buscas los dos, te dice cuánto ahorras y cuánto pierdes en porcentaje.
+
 ## 1.11 · 24 de diciembre de 2026
 
 - **Cuánto tardas en ganar:** al simular te dice el tiempo medio de un combate ganado, a ×3 y a ×1. Si pierdes a menudo, también cuánto te cuesta cada victoria contando los intentos fallidos. En «Mejores equipos» sale el de cada uno.
