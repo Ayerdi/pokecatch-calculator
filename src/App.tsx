@@ -5,14 +5,14 @@ import { isAbort, SimPool } from './core/pool.ts';
 import { bestTeamMembers, decodeState, encodeState, newMember, PHASES, type AppState } from './core/share.ts';
 import { readSave, type Box } from './core/save.ts';
 import { createSimulator } from './core/simulator.ts';
-import { num } from './core/stats.ts';
-import { variantOf, withSub } from './core/subs.ts';
-import type { BestTeam, Conditions, Game, Member, Meta, Phase, RunStats, Slot, Sub } from './core/types.ts';
+import { num, rate } from './core/stats.ts';
+import { fastOf, variantOf, withSub } from './core/subs.ts';
+import type { BestTeam, Boss, Conditions, Game, Member, Meta, Phase, RunStats, Slot, Sub } from './core/types.ts';
 import { Art, Types } from './ui/art.tsx';
 import type { Goal } from './core/my-team.ts';
 import { BestTeams } from './ui/BestTeams.tsx';
 import { Changelog, VERSION } from './ui/Changelog.tsx';
-import { Compare, Library, type SavedTeam } from './ui/Extras.tsx';
+import { Compare, Library, TeamStrip, type SavedTeam } from './ui/Extras.tsx';
 import { MyPc } from './ui/MyPc.tsx';
 import { MyTeamSearch, NatureSearch, Swaps } from './ui/Search.tsx';
 import { modifiers, PHASE, PHASE_HOURS, REGION, STAGE, WEATHER, WEATHER_OPTIONS } from './ui/labels.ts';
@@ -219,6 +219,17 @@ function App({ game, meta, best, dex }: Data) {
 
   const recommended = best.find(t => t.bossId === boss.id);
   const variant = variantOf(recommended, team);
+  const advised = recommended && (goal === 'fast' ? fastOf(recommended) : recommended);
+  /** ¿El equipo puesto es uno de los publicados para este jefe, tal cual? */
+  const untouched = !!recommended && [recommended, fastOf(recommended)].some(t => encodeState({ conditions, team: bestTeamMembers(t) }, game) === key);
+  const pickBoss = (b: Boss) => {
+    setDialog(null);
+    if (b.id === boss.id) return;
+    const next = best.find(t => t.bossId === b.id);
+    // Quien no ha tocado el equipo recibe el del nuevo jefe, ya simulado. El que se ha montado uno propio lo conserva.
+    if (next && (untouched || variant || team.every(m => !m))) void loadBest(goal === 'fast' ? fastOf(next) : next, 'load');
+    else setConditions({ bossId: b.id, weather: 'zone', ...(b.set === 'mega' ? { stage: 6 } : {}) });
+  };
   const mods = modifiers(game, sheet.weather, conditions.phase);
   const colors = bossSpecies.types.map(t => game.types[t].color);
   return (
@@ -267,7 +278,7 @@ function App({ game, meta, best, dex }: Data) {
                 <div><dt>Velocidad</dt><dd>{num(sheet.stats.spe)}</dd></div>
                 <div><dt>Daño</dt><dd>×{num(sheet.power, 2)}</dd></div>
               </dl>
-              <button type="button" className="btn btn-ink" onClick={() => setDialog('boss')}>Cambiar de jefe</button>
+              <button type="button" className="btn btn-ink" onClick={() => setDialog('boss')}>Elegir entre los {game.bosses.length} jefes</button>
             </div>
             <div className="plate-art"><Art species={bossSpecies} shiny={conditions.stage === 6} /></div>
           </section>
@@ -292,6 +303,14 @@ function App({ game, meta, best, dex }: Data) {
             </label>
             <p className="mods">{mods || 'Sin cambios en el daño'}{conditions.weather !== 'zone' && '. Clima hipotético: esta zona no lo tiene.'}</p>
           </div>
+
+          {advised?.measured && !untouched && !variant && (
+            <section className="advised" aria-label="Equipo recomendado">
+              <p><b>El recomendado contra {bossSpecies.name}</b> gana el {rate(advised.measured.wins / advised.measured.trials)}, con los seis a tope.</p>
+              <TeamStrip team={bestTeamMembers(advised)} dex={dex} own={own} />
+              <button type="button" className="btn btn-main" onClick={() => void loadBest(advised, 'load')}>Usar el recomendado</button>
+            </section>
+          )}
 
           <div className="bench">
             <Team
@@ -339,7 +358,7 @@ function App({ game, meta, best, dex }: Data) {
 
       {dialog === 'boss' && (
         <BossPicker game={game} dex={dex} current={boss.id} onClose={() => setDialog(null)}
-          onPick={b => { setConditions({ bossId: b.id, weather: 'zone', ...(b.set === 'mega' ? { stage: 6 } : {}) }); setDialog(null); }} />
+          onPick={pickBoss} />
       )}
       {typeof dialog === 'object' && dialog && 'pick' in dialog && (
         <MonPicker game={game} dex={dex} team={team} slot={dialog.pick} bossId={boss.id} own={own} onClose={() => setDialog(null)}

@@ -41,6 +41,7 @@ export function Method({ meta }: { meta: Meta }) {
       <p>Si ese equipo gana menos del 99 %, te dice a quién subir. Prueba a cada uno de los tuyos a nivel 100, a rango 5 y con la naturaleza que mejor le va, en cada hueco, se queda con el que más ayuda y vuelve a colocar a los que no has subido. Así hasta seis veces, o hasta llegar al 99 %. Si dos ayudan casi lo mismo, pone antes al que menos gemas pide: cada rango cuesta tantas como su número, 15 en total. Debajo de cada uno salen los que se quedan cerca.</p>
       <h2>Qué se da por hecho</h2>
       <ul>
+        <li>Están los 52 legendarios de Élite y las 8 incursiones Mega semanales. No están las 10 incursiones Mega de ruta, como Mega Slowbro o Mega Lucario, porque casi cualquier equipo shiny de rango 5 les gana siempre. Tampoco la captura de los legendarios, el jefe mundial, los gimnasios, las Ligas ni la torre.</li>
         <li>Nivel 100 y rango 5 si no lo cambias ni usas los tuyos.</li>
         <li>El Shinydex lo pones tú o sale de tu partida. Es el porcentaje que te da el juego por shinies registrados en la región de cada Pokémon, de 0 a 20 %. Si no lo sabes, 10 % es un punto medio.</li>
         <li>Élite VI es la versión shiny del jefe de Élite V. En las incursiones Mega se usan los PS, el daño, el clima y la furia propios de cada una.</li>

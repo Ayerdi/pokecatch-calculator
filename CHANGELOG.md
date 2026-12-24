@@ -2,6 +2,10 @@
 
 Lo que cambia para quien usa la calculadora. La web enseña este mismo archivo en «Novedades».
 
+## 1.13 · 24 de diciembre de 2026
+
+- **El recomendado, nada más elegir jefe:** al cambiar de jefe sale su equipo recomendado ya puesto y simulado. Si has montado un equipo propio no se toca: el recomendado aparece encima, con su porcentaje, y lo pones con un clic.
+
 ## 1.12 · 24 de diciembre de 2026
 
 - **Tu mejor equipo, seguro o rápido:** antes de pulsar «Buscar mi mejor equipo» eliges si quieres el que gana más veces o el que menos tiempo te cuesta por victoria. Ahora cada equipo lleva también su tiempo. Si buscas los dos, te dice cuánto ahorras y cuánto pierdes en porcentaje.

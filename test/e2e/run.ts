@@ -122,6 +122,41 @@ async function desktop() {
   await page.context().close();
 }
 
+/** Elegir jefe basta para ver su equipo recomendado simulado. Un equipo propio no se pierde. */
+async function pick() {
+  const page = await open('', {});
+  await settled(page);
+  const change = async (name: string) => {
+    await page.getByRole('button', { name: 'Elegir entre los 60 jefes' }).click();
+    await page.getByLabel('Buscar jefe').fill(name);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(n => document.querySelector('h1')?.textContent === n, name);
+  };
+  await change('Yveltal');
+  await settled(page);
+  assert.equal(await page.locator('.advised').count(), 0);
+  const direct = await page.locator('.big-rate').innerText();
+  await shot(page, 'jefe-directo', false);
+  // Con un cambio hecho a mano ya es un equipo propio.
+  await page.goto(`${URL_}${UNTUNED}`);
+  await settled(page);
+  const mine = /equipo=([^&]*)/.exec(page.url())?.[1];
+  await change('Yveltal');
+  assert.equal(/equipo=([^&]*)/.exec(page.url())?.[1], mine);
+  await page.locator('.advised').waitFor();
+  await shot(page, 'recomendado-arriba', false);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await noOverflow(page, 'recomendado arriba');
+  await page.locator('.advised').screenshot({ path: path.join(OUT, 'movil-recomendado-arriba.png') });
+  assert.ok((await page.locator('.advised').innerText()).includes(direct));
+  await page.getByRole('button', { name: 'Usar el recomendado' }).click();
+  await settled(page);
+  assert.equal(await page.locator('.big-rate').innerText(), direct);
+  assert.equal(await page.locator('.advised').count(), 0);
+  step(`elegir jefe da el recomendado simulado: ${direct}`);
+  await page.context().close();
+}
+
 async function editing() {
   const page = await open('#/?jefe=717&equipo=0,0,0,0,0,0', { viewport: { width: 1360, height: 900 }, colorScheme: 'dark' });
   assert.ok(await page.getByText('Faltan 6 Pokémon.').isVisible());
@@ -149,7 +184,7 @@ async function editing() {
   await page.keyboard.press('Escape');
   assert.match(page.url(), /462\.gea/);
   await shot(page, 'escritorio-oscuro');
-  await page.getByRole('button', { name: 'Cambiar de jefe' }).click();
+  await page.getByRole('button', { name: 'Elegir entre los 60 jefes' }).click();
   await shot(page, 'jefes', false);
   await page.keyboard.type('mega lati');
   await page.keyboard.press('Enter');
@@ -553,7 +588,7 @@ async function pc() {
 let failed = false;
 try {
   // ONLY=natures,mobile corre solo esos recorridos.
-  const all = { desktop, editing, library, natures, advice, published, fallback, version, subs, pc, mobile };
+  const all = { desktop, pick, editing, library, natures, advice, published, fallback, version, subs, pc, mobile };
   const only = process.env.ONLY?.split(',');
   await Promise.all(Object.entries(all).filter(([name]) => !only || only.includes(name)).map(([, run]) => run()));
   assert.deepEqual(problems, [], 'consola con avisos o errores');
