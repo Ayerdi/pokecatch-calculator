@@ -27,6 +27,7 @@ pub struct Move {
     hits: f64,
     special: f64,
     listed: f64, // cada golpe con su potencia
+    fire: f64,   // descongela al que lo recibe
     pre: [[f64; 9]; 3],
 }
 /// Lo que un atacante puede hacerle a un rival. El 9 son los estados que cambian el daño: 3 del que pega × 3 del que recibe.
@@ -108,7 +109,7 @@ const BURST: usize = 7;
 const TICK: usize = 8;
 const FALL: usize = 9;
 
-const MOVE0: Move = Move { kind: 0.0, acc: 0.0, chance: 0.0, status: 0.0, hits: 0.0, special: 0.0, listed: 0.0, pre: [[0.0; 9]; 3] };
+const MOVE0: Move = Move { kind: 0.0, acc: 0.0, chance: 0.0, status: 0.0, hits: 0.0, special: 0.0, listed: 0.0, fire: 0.0, pre: [[0.0; 9]; 3] };
 const TABLE0: Table = Table {
     sts_n: 0.0, moves_n: 0.0, cornered: 0.0, sts: [0.0; STS], ko_n: [0.0; 9], ko_damage: [[0.0; KOS]; 9], ko_move: [[0.0; KOS]; 9],
     best: [0.0; 9], counter: [0.0; 9], burst: [0.0; 9], group: [[0.0; MOVES]; 9], moves: [MOVE0; MOVES],
@@ -228,11 +229,9 @@ fn blocked(u: &mut Unit, body: &Body, boss: bool, rng: &mut Rng, r: &Rules) -> u
         } else if status == SLEEP {
             if u.sleep > 0 { u.sleep -= 1; return SLEEP; }
             u.clear();
-            return 0;
         } else {
             if rng.next() >= r.thaw { return FREEZE; }
             u.clear();
-            return 0;
         }
     }
     if u.status == PARA {
@@ -304,6 +303,10 @@ fn attack(a: &mut Unit, d: &mut Unit, body: &Body, boss: bool, m: &Move, mult: f
     }
     d.hp = (d.hp - sum).max(0.0);
     let mut left = 0;
+    if sum > 0.0 && d.hp > 0.0 && secondary && m.fire != 0.0 && d.status == FREEZE {
+        d.clear();
+        if boss { d.lock = r.lock_cd as i32 + 1; }
+    }
     if sum > 0.0 && status != 0 && d.hp > 0.0 && secondary {
         let st = tri(rng, status);
         if rng.next() < m.chance * resist(st, elite, d.sr) && apply(d, body, boss, st, rng, r) { left = st; }
@@ -405,13 +408,14 @@ fn battle(input: &Input, rng: &mut Rng, roles: &mut [[f64; 7]; 6], acts: &mut [f
         order(&mut queue[..n], rng);
         for &(_, who) in &queue[..n] {
             let i = who as usize;
+            // El combate acaba en cuanto cae un bando: nadie más actúa, y el veneno ya no cambia quién gana.
+            if boss.hp <= 0.0 || allies.iter().all(|a| a.hp <= 0.0) { break; }
             if i < 6 {
                 if allies[i].hp <= 0.0 { continue; }
-                let over = boss.hp <= 0.0;
+                let mut enraged = false;
                 if blocked(&mut allies[i], &input.bodies[i], false, rng, r) != 0 {
-                    if !over { acts[STUCK] += 1.0; }
+                    acts[STUCK] += 1.0;
                 } else {
-                    if over { break; }
                     let t = &input.out[i];
                     let k = choose(t, &allies[i], &boss, body, rng, r);
                     if k >= 0 {
@@ -423,19 +427,17 @@ fn battle(input: &Input, rng: &mut Rng, roles: &mut [[f64; 7]; 6], acts: &mut [f
                         acts[if dealt > 0.0 { HIT } else if left != 0 { GIVE } else { MISS }] += 1.0;
                         if dealt > 0.0 {
                             roles[i][m.special as usize] += dealt;
-                            if boss.hp > 0.0 { rage(&mut boss, &mut allies, input, rng, &mut taken, acts); }
+                            enraged = boss.hp > 0.0;
                         }
                     }
                 }
-                if allies[i].hp > 0.0 {
-                    let dot = tick(&mut allies[i], &input.bodies[i], r.dot_ally);
-                    if boss.hp > 0.0 {
-                        if dot > 0.0 { acts[TICK] += 1.0; }
-                        if allies[i].hp <= 0.0 { acts[FALL] += 1.0; }
-                    }
+                if allies[i].hp > 0.0 && boss.hp > 0.0 {
+                    if tick(&mut allies[i], &input.bodies[i], r.dot_ally) > 0.0 { acts[TICK] += 1.0; }
+                    if allies[i].hp <= 0.0 { acts[FALL] += 1.0; }
                 }
+                // La furia va después del veneno o la quemadura del que ha atacado.
+                if enraged && allies.iter().any(|a| a.hp > 0.0) { rage(&mut boss, &mut allies, input, rng, &mut taken, acts); }
             } else {
-                if boss.hp <= 0.0 { continue; }
                 let before = boss.hp;
                 let stop = blocked(&mut boss, body, true, rng, r);
                 if stop != 0 { acts[STUCK] += 1.0; }
@@ -447,7 +449,6 @@ fn battle(input: &Input, rng: &mut Rng, roles: &mut [[f64; 7]; 6], acts: &mut [f
                     let mut alive = [0usize; 6];
                     let mut left = 0;
                     for (j, a) in allies.iter().enumerate() { if a.hp > 0.0 { alive[left] = j; left += 1; } }
-                    if left == 0 { break; }
                     let j = alive[(rng.next() * left as f64) as usize];
                     let t = &input.back[j];
                     let k = choose(t, &boss, &allies[j], &input.bodies[j], rng, r);
@@ -459,7 +460,7 @@ fn battle(input: &Input, rng: &mut Rng, roles: &mut [[f64; 7]; 6], acts: &mut [f
                         if allies[j].hp <= 0.0 { acts[FALL] += 1.0; }
                     }
                 }
-                if boss.hp > 0.0 {
+                if boss.hp > 0.0 && allies.iter().any(|a| a.hp > 0.0) {
                     let status = boss.status;
                     let dot = tick(&mut boss, body, r.dot_boss);
                     if dot > 0.0 { acts[TICK] += 1.0; }

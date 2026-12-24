@@ -36,8 +36,8 @@ test('partir las tiradas en tramos da lo mismo que hacerlas seguidas', () => {
   assert.deepEqual([...whole.winBits], [...a.winBits, ...b.winBits]);
 });
 
-test('los 60 jefes arrancan y pelean', () => {
-  assert.equal(game.bosses.length, 60);
+test('los 63 jefes arrancan y pelean', () => {
+  assert.equal(game.bosses.length, 63);
   assert.equal(game.bosses.filter(b => b.set === 'mega').length, 8);
   const team = [226, 272, 279, 131, 80, 593].map(id => newMember(id));
   for (const boss of game.bosses) {

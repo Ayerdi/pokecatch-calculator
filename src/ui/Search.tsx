@@ -112,7 +112,7 @@ export function MyTeamSearch({ request, onRequestDone, goal, onGoal, sim, own, r
     if (goal === 'safe') setPlan(null);
     const advised = recommended ? goal === 'fast' ? [fastOf(recommended), recommended] : [recommended] : [];
     const seeds = [...advised.map(t => t.team.map(id => mine.find(dex.get(id)!)).filter(m => m !== undefined)), ...known];
-    const result = await search.start((run, onProgress) => searchMyTeam({ fighters: mine.fighters, seeds, aim: goal, bossId: conditions.bossId, dex, run, onProgress }));
+    const result = await search.start((run, onProgress) => searchMyTeam({ fighters: mine.fighters, power: mine.power, seeds, aim: goal, bossId: conditions.bossId, dex, run, onProgress }));
     if (!result) return;
     setFound(f => ({ ...f, [goal]: { key, own: mine, ...result } }));
     const [best] = result.teams;

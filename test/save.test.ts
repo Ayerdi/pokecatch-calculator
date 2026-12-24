@@ -8,15 +8,16 @@ import { boostAt, likelyNatures } from '../src/core/natures.ts';
 import { fightTime } from '../src/core/clock.ts';
 import { bookmarklet, gemsToMax, natureFrom, readSave } from '../src/core/save.ts';
 import { searchSwaps } from '../src/core/search.ts';
-import { decodeState, encodeState, newMember } from '../src/core/share.ts';
+import { bestTeamMembers, decodeState, encodeState, newMember } from '../src/core/share.ts';
 import { createSimulator, tasteOf } from '../src/core/simulator.ts';
 import { legalSwaps } from '../src/core/swaps.ts';
 import { teamIssues } from '../src/core/legality.ts';
-import type { Conditions, Game, Member } from '../src/core/types.ts';
+import type { BestTeam, Conditions, Game, Member } from '../src/core/types.ts';
 import { createStats } from '../src/engine/stats.mjs';
 
 const read = (f: string) => JSON.parse(fs.readFileSync(new URL(f, import.meta.url), 'utf8'));
 const game: Game = read('../public/data/game.json');
+const best: BestTeam[] = read('../public/data/best-teams.json').teams;
 const dex = new Map(game.species.map(s => [s.id, s]));
 // Partida inventada, pasada por el código del juego: él la comprime y dice qué estadísticas tiene cada uno.
 const real = read('fixtures/partida.json');
@@ -165,4 +166,21 @@ test('el botón de marcadores solo habla con la calculadora', () => {
   const code = decodeURIComponent(href.slice(11));
   assert.doesNotThrow(() => new Function(code));
   assert.ok(!/fetch|XMLHttp|setItem|removeItem|'\*'/.test(code));
+});
+
+test('el más rápido no lleva a un flojo si uno decente tarda casi lo mismo', async () => {
+  // Contra Lugia sobra un hueco, y un Grimer sin subir que cae pronto ahorra un par de segundos.
+  const at: Conditions = { ...c, bossId: 249, stage: 3 };
+  const sim = createSimulator(game, kernelModule());
+  const run = async (teams: Member[][], n: number, from: number) => teams.map(t => sim.run(t, at, from, n, false));
+  const good = bestTeamMembers(best.find(t => t.bossId === 249)!);
+  const others = [143, 376, 445].map(id => newMember(id)).filter(m => !good.some(x => x.id === m.id));
+  const own = ownedBox({ members: [...good, ...others, { ...newMember(88), shiny: false, rank: 0 }] }, game, dex);
+  const budget = { ...MY_TEAM_BUDGET, starts: 1, doubles: 200, fresh: 200, blocks: 10, block: 300 };
+  const search = (power?: (m: Member) => number) => searchMyTeam({ fighters: own.fighters, power, seeds: [good], aim: 'fast', bossId: 249, dex, run, budget });
+  const [{ teams: [raw] }, { teams: [firm] }] = [await search(), await search(own.power)];
+  const grimer = (t: Member[]) => t.some(m => m.id === 88);
+  assert.ok(grimer(raw.team), 'sin la regla sale Grimer');
+  assert.ok(!grimer(firm.team));
+  assert.ok(fightTime(firm.run, 3)!.perWin < 1.04 * fightTime(raw.run, 3)!.perWin);
 });

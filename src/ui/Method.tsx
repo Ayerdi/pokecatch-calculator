@@ -20,7 +20,8 @@ export function Method({ meta }: { meta: Meta }) {
           <tr><th scope="row">Kyogre, Mantine, Ludicolo, Pelipper, Lapras y Mega Slowbro</th><td>90,40 % en 300.000 con el Lab</td><td>90,30 % en 100.000</td></tr>
         </tbody>
       </table>
-      <p>El motor está escrito en JavaScript a partir de las reglas del juego. Para ir más rápido, los combates de seis se juegan con una copia en Rust compilada a WebAssembly, unas 30 veces más rápida. Las dos dan el mismo resultado combate a combate: se comprueba en cada cambio con miles de peleas al azar contra los 60 jefes. Si tu navegador no puede con la rápida, usa la otra.</p>
+      <p>También se han jugado 7.856 combates con el código del juego y 27 equipos distintos, contra 17 jefes. Allí ganaron el 48,7 % y aquí el 48,5 %. Ningún equipo se desvía más de lo que permite el azar.</p>
+      <p>El motor está escrito en JavaScript a partir de las reglas del juego. Para ir más rápido, los combates de seis se juegan con una copia en Rust compilada a WebAssembly, unas 30 veces más rápida. Las dos dan el mismo resultado combate a combate: se comprueba en cada cambio con miles de peleas al azar contra los 63 jefes. Si tu navegador no puede con la rápida, usa la otra.</p>
       <h2>Naturalezas</h2>
       <p>Una naturaleza sube una estadística un 20 % y baja otra distinta un 20 %. Los PS no cambian. Hay 20, más la neutra. Entran en el combate desde el primer turno: cambian el daño, el aguante y quién pega antes.</p>
       <p>«Qué cambio te ayuda más» busca también la naturaleza del que entra. Empieza con las que tienen más sentido para ese Pokémon contra ese jefe y prueba las 20 en los ocho finalistas. Solo te recomienda una si gana a la neutra con claridad en 3.000 combates nuevos. Los otros cinco pelean con la que les hayas puesto.</p>
@@ -31,14 +32,14 @@ export function Method({ meta }: { meta: Meta }) {
       <p>Es un tiempo aproximado: cada ataque tiene su animación y un combate suelto puede irse un 10 %. Vale con el juego abierto en pantalla y las animaciones puestas.</p>
       <h2>Mejores equipos</h2>
       <p>Para cada jefe, la búsqueda parte del mejor equipo conocido y prueba todos los cambios de un Pokémon, las 20 naturalezas de cada miembro, el orden y miles de cambios de dos en dos. Al que entra le prueba también las 20 naturalezas. Se queda con el mejor y repite hasta que nada mejora con claridad. Luego vuelve a empezar desde equipos muy distintos, por si había otro camino.</p>
-      <p>Antes de publicarlos, se pulsan los botones de «Recomiéndame un cambio» y «Buscar naturalezas» en los 60. Si alguno propone algo mejor, ese equipo vuelve a la búsqueda.</p>
+      <p>Antes de publicarlos, se pulsan los botones de «Recomiéndame un cambio» y «Buscar naturalezas» en los 63. Si alguno propone algo mejor, ese equipo vuelve a la búsqueda.</p>
       <p>«Más rápido» repite la búsqueda con otra meta: que cada victoria te cueste menos tiempo, contando los combates que pierdes. Solo sale otro equipo si ahorra al menos un 8 %. Con menos, los tiempos no son tan exactos como para asegurarlo, y verás el más seguro.</p>
       <p>«¿Te falta alguno?» dice con quién sustituir a cada Pokémon. Se prueban todos los cambios legales de ese hueco, con las 20 naturalezas en los finalistas y siempre midiendo el equipo entero. Si alguno pierde menos de medio punto, sale como «casi igual». Si no hay ninguno, verás el que menos pierde. Solo valen de uno en uno: con dos cambios a la vez, simula el equipo.</p>
       <p>No es una demostración de que no exista otro mejor. Donde el equipo gana casi el 100 % da igual, porque no queda margen. En los jefes donde no llega, puede haber alguno que se haya escapado.</p>
       <h2>Tus Pokémon</h2>
       <p>En «Mis Pokémon» puedes traer tu partida. La página lee la copia que el juego guarda en tu navegador, se queda con tus Pokémon y cuenta tu Shinydex por región con la misma regla que el juego. No modifica la partida ni la envía a ningún sitio. Cada uno pelea con su nivel, su rango, su naturaleza, aunque esté a medio entrenar, y sus movimientos vetados. Los prestados no cuentan.</p>
       <p>«Buscar mi mejor equipo» parte de los que tengas del equipo recomendado y de los más fuertes, prueba todos los cambios de un Pokémon, el orden y miles de cambios de dos en dos. Lo repite desde dos equipos distintos y mide los mejores en 10.000 combates. Tampoco es una demostración: con muchos Pokémon puede escaparse uno parecido.</p>
-      <p>Si eliges «Más rápido», busca el que menos tiempo te cuesta por victoria, a ×3 y contando los combates que pierdes. Si ya has buscado el más seguro, parte también de él y te dice cuánto ahorras. «A quién subir» solo sale con el más seguro.</p>
+      <p>Si eliges «Más rápido», busca el que menos tiempo te cuesta por victoria, a ×3 y contando los combates que pierdes. Si ya has buscado el más seguro, parte también de él y te dice cuánto ahorras. Contra un jefe fácil sobra algún hueco y uno flojo que cae pronto ahorra un par de segundos, menos de lo que se equivoca el cálculo del tiempo. Por eso, si uno decente tarda como mucho un 4 % más y gana lo mismo, entra él. «A quién subir» solo sale con el más seguro.</p>
       <p>Si ese equipo gana menos del 99 %, te dice a quién subir. Prueba a cada uno de los tuyos a nivel 100, a rango 5 y con la naturaleza que mejor le va, en cada hueco, se queda con el que más ayuda y vuelve a colocar a los que no has subido. Así hasta seis veces, o hasta llegar al 99 %. Si dos ayudan casi lo mismo, pone antes al que menos gemas pide: cada rango cuesta tantas como su número, 15 en total. Debajo de cada uno salen los que se quedan cerca.</p>
       <h2>Qué se da por hecho</h2>
       <ul>
@@ -47,6 +48,8 @@ export function Method({ meta }: { meta: Meta }) {
         <li>El Shinydex lo pones tú o sale de tu partida. Es el porcentaje que te da el juego por shinies registrados en la región de cada Pokémon, de 0 a 20 %. Si no lo sabes, 10 % es un punto medio.</li>
         <li>Élite VI es la versión shiny del jefe de Élite V. En las incursiones Mega se usan los PS, el daño, el clima y la furia propios de cada una.</li>
         <li>Mañana y día pelean igual. De noche, Fantasma y Siniestro pegan un 10 % más.</li>
+        <li>Deoxys cambia de forma cada lunes, y cada una es un combate distinto. Están las cuatro, y la web te marca la de esta semana.</li>
+        <li>Ditto ataca como el jefe que tiene delante, con su rango, su naturaleza y su Shinydex. Los PS, la velocidad y las defensas siguen siendo los suyos.</li>
         <li>Cada zona tiene su clima fijo. Puedes poner otro para curiosear, pero en el juego no te va a salir.</li>
         <li>Equipo completo de seis, sin especies repetidas, con una Mega o primigenio y un legendario o mítico como mucho.</li>
       </ul>

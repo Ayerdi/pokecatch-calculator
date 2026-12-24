@@ -78,7 +78,7 @@ test('tiempo medio en ganar', () => {
 test('los equipos publicados son legales y están medidos con este motor', () => {
   const { teams, engineSha256 } = read('best-teams.json') as { teams: BestTeam[]; engineSha256: string };
   assert.equal(engineSha256, read('meta.json').engineSha256);
-  assert.equal(teams.length, 60);
+  assert.equal(teams.length, 63);
   for (const t of teams) {
     assert.deepEqual(teamIssues(team(...t.team), t.bossId, dex), [], String(t.bossId));
     assert.ok(t.measured && t.measured.trials >= 10000, `sin medir: ${t.bossId}`);

@@ -3,6 +3,7 @@ import { slotBlock, type Dex } from '../core/legality.ts';
 import type { Owned } from '../core/owned.ts';
 import { strength } from '../core/save.ts';
 import type { Boss, Game, Member, Slot, Species } from '../core/types.ts';
+import { isOut } from '../core/week.ts';
 import { Art, Types } from './art.tsx';
 import { Dialog } from './bits.tsx';
 import { fold, REGION } from './labels.ts';
@@ -43,7 +44,7 @@ export function BossPicker({ game, dex, current, onPick, onClose }: {
                   <li key={b.id}>
                     <button type="button" className="boss-tile" aria-current={b.id === current} onClick={() => onPick(b)}>
                       <Art species={s} shiny small />
-                      <span><b>{s.name}</b><small>{b.place}</small></span>
+                      <span><b>{s.name}</b><small>{b.place}{isOut(b) && <em className="out-now"> esta semana</em>}</small></span>
                     </button>
                   </li>
                 );

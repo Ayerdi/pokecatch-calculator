@@ -5,6 +5,7 @@ import { isAbort, SimPool } from './core/pool.ts';
 import { bestTeamMembers, decodeState, encodeState, newMember, PHASES, type AppState } from './core/share.ts';
 import { readSave, type Box } from './core/save.ts';
 import { createSimulator } from './core/simulator.ts';
+import { formOfWeek, isOut } from './core/week.ts';
 import { num, rate } from './core/stats.ts';
 import { fastOf, variantOf, withSub } from './core/subs.ts';
 import type { BestTeam, Boss, Conditions, Game, Member, Meta, Phase, RunStats, Slot, Sub } from './core/types.ts';
@@ -271,6 +272,9 @@ function App({ game, meta, best, dex }: Data) {
               <p className="plate-where"><b>{boss.set === 'mega' ? 'Incursión Mega' : `Élite ${STAGE[conditions.stage]}${conditions.stage === 6 ? ' ✦' : ''}`}</b> {boss.place}{boss.set === 'elite' && `, ${REGION[boss.region]}`}</p>
               <h1>{bossSpecies.name}</h1>
               <Types species={bossSpecies} game={game} />
+              {boss.weekly && (isOut(boss)
+                ? <p className="plate-week">Es la forma de esta semana. Cambia cada lunes.</p>
+                : <p className="plate-week">Esta semana sale {dex.get(formOfWeek(boss.weekly, Date.now()))!.name}{formOfWeek(boss.weekly, Date.now()) === boss.weekly[0] && ' en su forma normal'}. <button type="button" className="btn btn-quiet" onClick={() => pickBoss(game.bosses.find(b => b.id === formOfWeek(boss.weekly!, Date.now()))!)}>Verla</button></p>)}
               <dl className="plate-facts">
                 <div><dt>PS</dt><dd>{num(sheet.hp)}</dd></div>
                 <div><dt>Ataque</dt><dd>{num(sheet.stats.atk)}</dd></div>

@@ -2,6 +2,16 @@
 
 Lo que cambia para quien usa la calculadora. La web enseña este mismo archivo en «Novedades».
 
+## 1.16 · 24 de diciembre de 2026
+
+- **Porcentajes más fieles al juego:** había varias reglas mal copiadas y en algunos equipos la cifra se iba más de 10 puntos. Ahora, en 7.856 combates jugados con el código del juego, salen un 48,7 % de victorias allí y un 48,5 % aquí. Los equipos recomendados siguen ganando lo mismo.
+- **El Fuego descongela:** si congelas al jefe y luego le pegas con Fuego, se despierta, como en el juego. Mezclar los dos tipos salía mejor de lo que es.
+- **El jefe tiene en cuenta el clima** al elegir su estallido.
+- **El veneno ya no gana solo:** si caía todo tu equipo y el veneno remataba al jefe, contaba como victoria. En el juego es una derrota.
+- **Ditto se transforma:** ataca como el jefe que tiene delante. Antes se quedaba parado.
+- **El equipo más rápido ya no lleva relleno:** al buscar el más rápido con los tuyos podía salir un Ditto o un Grimer sin subir, solo por ahorrar uno o dos segundos. Ahora, si uno decente tarda casi lo mismo, entra él.
+- **Las cuatro formas de Deoxys:** cambia cada lunes y cada una es un combate distinto. Antes solo estaba la normal. La web te marca la de esta semana, y cada una tiene su equipo recomendado.
+
 ## 1.15 · 24 de diciembre de 2026
 
 - **Elegir el shiny aunque tengas el normal:** con la partida importada, el selector solo te dejaba poner tu copia. Si tenías a Mega Slowbro sin shiny y sin subir, no podías probarlo shiny a tope. Ahora salen tus copias y, aparte, el shiny a nivel 100 y rango 5.

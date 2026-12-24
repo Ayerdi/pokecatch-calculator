@@ -99,6 +99,9 @@ input[type='checkbox'] { accent-color: var(--accent); width: 1.05rem; height: 1.
 .plate { display: grid; grid-template-columns: 1fr minmax(0, 27rem); position: relative; overflow: hidden; border-radius: 14px; background: color-mix(in srgb, var(--t1) var(--tint), var(--paper)); }
 .plate-text { padding: 2.25rem 0 2.25rem 2.5rem; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.9rem; }
 .plate h1 { font-size: clamp(3rem, 7.2vw, 6rem); letter-spacing: -0.035em; line-height: 0.92; }
+.plate-week { font-size: 0.9375rem; }
+.plate-week .btn-quiet { padding: 0; }
+.out-now { font-style: normal; font-weight: 650; color: var(--accent); }
 .plate-facts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; margin-top: 0.35rem; }
 .plate-facts dt { font-size: 0.8125rem; }
 .plate-facts dd { font-weight: 650; font-size: 1.125rem; }

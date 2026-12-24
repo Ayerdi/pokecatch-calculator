@@ -4,6 +4,7 @@ import type { Goal } from '../core/my-team.ts';
 import { bookmarklet, GAME_ORIGIN, SAVE_KEY, strength, type Box } from '../core/save.ts';
 import { num } from '../core/stats.ts';
 import type { Game, Member } from '../core/types.ts';
+import { isOut } from '../core/week.ts';
 import { Art } from './art.tsx';
 import { GoalPicker } from './bits.tsx';
 import { fold, natureShort, natureSpoken, REGION } from './labels.ts';
@@ -74,7 +75,7 @@ export function MyPc({ game, dex, box, bossId, goal, onGoal, onSearch, onImport,
               <select value={target} onChange={e => setTarget(Number(e.target.value))}>
                 {([['mega', 'Incursiones Mega'], ['elite', 'Élite VI']] as const).map(([set, label]) => (
                   <optgroup key={set} label={label}>
-                    {game.bosses.filter(b => b.set === set).map(b => <option key={b.id} value={b.id}>{dex.get(b.id)!.name}</option>)}
+                    {game.bosses.filter(b => b.set === set).map(b => <option key={b.id} value={b.id}>{dex.get(b.id)!.name}{isOut(b) ? ' · esta semana' : ''}</option>)}
                   </optgroup>
                 ))}
               </select>

@@ -109,8 +109,24 @@ function unit(id, opts = {}) {
     shinyBonus: opts.shinyBonus, rank: opts.rank ?? 0, statMult: opts.statMult ?? 1, pkey: pr.key,
     st: pr.st, max: pr.max, hp: pr.max, moves: pr.moves,
     status: null, sleep: 0, confused: 0, bit: 0, lost: 0, stCap: 0, sr: 0,
-    rage: 0, rageMax: 0, lockCd: 0,
+    rage: 0, rageMax: 0, lockCd: 0, mon: opts,
   };
+}
+// Bundle `ns`/`Hn` (`xn=132`): Ditto attacks as the target's species, keeping its
+// own level, rank, shiny bonus and nature. HP, speed, defences and status moves
+// stay its own. The status is read live from the original unit.
+const DITTO = 132;
+const mimicCache = new Map();
+function mimic(a, d) {
+  if (a.id !== DITTO || d.id === DITTO) return a;
+  const key = a.pkey + '~' + d.id;
+  let form = mimicCache.get(key);
+  if (!form) {
+    const pr = profile(d.id, { ...a.mon, moves: undefined });
+    form = { id: d.id, types: DEX.get(d.id).types, st: pr.st, moves: pr.moves, pkey: pr.key };
+    mimicCache.set(key, form);
+  }
+  return { ...a, ...form };
 }
 
 const STAB = (u, type) => (DEX.get(u.id).types.includes(type) ? 1.5 : 1);
@@ -178,6 +194,7 @@ function strike(a, d, key, eff, mult, rng, P = movePower(key), ctx = null) {
 
 const moveCache = new Map();
 function bestMove(a, d, ctx = null) {
+  a = mimic(a, d);
   ctx = contextOf(ctx);
   const ck = a.pkey + '>' + d.pkey + '>' + (a.status || '') + '>' + (d.status || '')
     + (ctx?.key ? '>' + ctx.key : '');
@@ -223,12 +240,14 @@ function buildMatchupPlan(a, d, mult, ctx = null) {
   for (let index = 0; index < a.moves.length; index++) {
     const k = a.moves[index];
     const M = MOVES[k];
-    if (!M) continue;
-    const power = movePower(k);
-    if (power <= 0) {
-      if (M.status && (!M.type || effectiveness(M.type, d.types) !== 0)) sts.push(k);
-      continue;
-    }
+    if (M && movePower(k) <= 0 && M.status && (!M.type || effectiveness(M.type, d.types) !== 0)) sts.push(k);
+  }
+  a = mimic(a, d);
+  for (let index = 0; index < a.moves.length; index++) {
+    const k = a.moves[index];
+    const M = MOVES[k];
+    const power = M ? movePower(k) : 0;
+    if (power <= 0) continue;
     const eff = effectiveness(M.type, d.types);
     if (eff === 0) continue;
     const raw = rawDamage(a, d, k, eff, 1, 0.85, minPower(k), ctx);
@@ -358,10 +377,10 @@ function statusBlock(u, rng) {
       u.lockCd = (BS.LOCK_CD ?? 2) + 1;
     } else if (u.status === 'sleep') {
       if (u.sleep > 0) { u.sleep--; return 'sleep'; }
-      clearStatus(u); return null;
+      clearStatus(u);
     } else {
       if (rng() >= C.thaw) return 'freeze';
-      clearStatus(u); return null;
+      clearStatus(u);
     }
   }
   if (u.status === 'paralysis') {
@@ -449,8 +468,14 @@ function useMove(a, d, key, mult, rng, opts, ctx = damageContext(opts)) {
     if (opts.missPity.has(a)) opts.missPity.delete(a);
     else if (rng() * 100 > moveAcc(key)) { opts.missPity.add(a); return 0; }
   } else if (rng() * 100 > moveAcc(key)) return 0;
-  const dmg = strike(a, d, key, eff, mult, rng, undefined, ctx);
+  const dmg = strike(mimic(a, d), d, key, eff, mult, rng, undefined, ctx);
   d.hp = Math.max(0, d.hp - dmg);
+  // Bundle `Lr`: a damaging fire move thaws the target before its own secondary
+  // roll. A thawed boss gets the same re-lock cooldown as when it thaws alone (`rr`).
+  if (dmg > 0 && d.hp > 0 && !opts?.noSecondary && d.status === 'freeze' && M.type === 'fire') {
+    clearStatus(d);
+    if (d.rageMax) d.lockCd = (C.bossStatus?.LOCK_CD ?? 2) + 1;
+  }
   // Boss rage reactions (bundle `Ao` → `jt`) apply damage with `Yt` only and
   // never roll the move's secondary status (`effectOf`/`inflict` live only in
   // the normal action resolver `bo`). `noSecondary` keeps those reactions
@@ -472,17 +497,17 @@ function useMove(a, d, key, mult, rng, opts, ctx = damageContext(opts)) {
 // sum the expected damage over every living ally and keep the maximum.
 // Group damage depends on profiles and status, never current HP or RNG.
 // Preserve target order for identical floating-point sums and tie breaks.
-// The bundle's boss burst selection (`ht`) does NOT include weather; the hit
-// damage (`Ts`) still does. Keep this calculation weather-neutral.
+// The bundle's `jt` weighs weather/night for the group too (`WEATHER.damageMult`).
 const burstCache = new Map();
-function bestMoveAgainstAll(a, targets) {
-  const key = [a,...targets].map(u => u.pkey + ':' + (u.status || '')).join('>');
+function bestMoveAgainstAll(a, targets, ctx = null) {
+  ctx = contextOf(ctx);
+  const key = [a,...targets].map(u => u.pkey + ':' + (u.status || '')).join('>') + (ctx ? '>' + ctx.key : '');
   if (burstCache.has(key)) return burstCache.get(key);
   let best = null, bv = 0;
   for (const k of a.moves) {
     if (movePower(k) <= 0 || !MOVES[k]) continue;
     let v = 0;
-    for (const t of targets) v += expectedDamage(a, t, k);
+    for (const t of targets) v += expectedDamage(a, t, k, ctx);
     if (v > bv) { bv = v; best = k; }
   }
   if (burstCache.size >= 10000) burstCache.clear();
@@ -492,9 +517,9 @@ function bestMoveAgainstAll(a, targets) {
 
 // The game's `zo(c,y,null)`: prefer a non-STAB move, then the weakest one.
 // A scripted move (zone counter/burst) wins when it is not immune.
-function scriptedOrWeakest(a, target, preset) {
+function scriptedOrWeakest(a, target, preset, ctx = null) {
   if (preset && MOVES[preset] && rawEffectiveness(MOVES[preset].type, target.types) !== 0) return preset;
-  const best = bestMove(a, target);
+  const best = bestMove(a, target, ctx);
   const cand = a.moves.filter(k => {
     const M = MOVES[k];
     return M && movePower(k) > 0 && k !== best && rawEffectiveness(M.type, target.types) !== 0;
@@ -520,20 +545,20 @@ function stabMedianMove(a, target) {
   return move;
 }
 
-function counterMoveFor(boss, target, preset) {
-  if (preset) return scriptedOrWeakest(boss, target, preset);
-  return stabMedianMove(boss, target) ?? scriptedOrWeakest(boss, target, null);
+function counterMoveFor(boss, target, preset, ctx = null) {
+  if (preset) return scriptedOrWeakest(boss, target, preset, ctx);
+  return stabMedianMove(boss, target) ?? scriptedOrWeakest(boss, target, null, ctx);
 }
 
-function burstMoveFor(boss, target, alive, preset) {
+function burstMoveFor(boss, target, alive, preset, ctx = null) {
   if (preset) {
     // A scripted burst that is not in MOVES falls back to the game's `zo`
     // selection, not to the group-wide `Kn`.
-    if (!MOVES[preset]) return scriptedOrWeakest(boss, target, preset) ?? bestMoveAgainstAll(boss, alive);
+    if (!MOVES[preset]) return scriptedOrWeakest(boss, target, preset, ctx) ?? bestMoveAgainstAll(boss, alive, ctx);
     if (rawEffectiveness(MOVES[preset].type, target.types) !== 0) return preset;
-    return bestMove(boss, target) ?? bestMoveAgainstAll(boss, alive);
+    return bestMove(boss, target, ctx) ?? bestMoveAgainstAll(boss, alive, ctx);
   }
-  return bestMoveAgainstAll(boss, alive) ?? bestMove(boss, target);
+  return bestMoveAgainstAll(boss, alive, ctx) ?? bestMove(boss, target, ctx);
 }
 
 // The game's `Er`: resolved after one ally action that damaged the zone boss
@@ -572,7 +597,7 @@ function bossRage(boss, allies, opts = {}) {
   if (full) {
     boss.rage = 0;
     alive.forEach((target, index) => {
-      const key = burstMoveFor(boss, target, alive, opts.burstMove);
+      const key = burstMoveFor(boss, target, alive, opts.burstMove, ctx);
       if (!key) return;
       const hpBefore = target.hp;
       const damage = useMove(boss, target, key, power * (lz.BURST ?? 1), rng, hitOpts, ctx);
@@ -588,7 +613,7 @@ function bossRage(boss, allies, opts = {}) {
   } else {
     const index = Math.floor(rng() * alive.length);
     const target = alive[index];
-    const key = counterMoveFor(boss, target, opts.counterMove);
+    const key = counterMoveFor(boss, target, opts.counterMove, ctx);
     if (key) {
       const hpBefore = target.hp;
       const damage = useMove(boss, target, key, power * (lz.COUNTER ?? 0.3), rng, hitOpts, ctx);
@@ -620,7 +645,7 @@ function tickDot(u, rng, boss = false, eliteHurt = 0) {
 // move (`Nn`) at the fixed 0.925 roll, scaled by accuracy; the score is
 // log2(enemy turns to survive / ally turns to survive). The caller picks
 // the HIGHEST score. Weather/night enter when the battle context carries
-// them (bundle Mn); Ditto mimicry stays unmodelled here as everywhere else.
+// them (bundle Mn).
 function matchupScore(ally, foe, ctx = null) {
   ctx = contextOf(ctx);
   const stripped = u => ({ ...u, status: null });
@@ -631,12 +656,13 @@ function matchupScore(ally, foe, ctx = null) {
     if (!mv) return 1000;
     const eff = effectiveness(MOVES[mv].type, def.types);
     if (eff <= 0) return 1000;
-    const dmg = rawDamage(att, def, mv, eff, 1, 0.925, movePower(mv), ctx) * moveAcc(mv) / 100;
+    const dmg = rawDamage(mimic(att, def), def, mv, eff, 1, 0.925, movePower(mv), ctx) * moveAcc(mv) / 100;
     return dmg > 0 ? Math.max(1, def.max / dmg) : 1000;
   };
   return Math.log2(surviveTurns(f, a) / surviveTurns(a, f));
 }
 function expectedDamage(a, d, key, ctx = null) {
+  a = mimic(a, d);
   ctx = contextOf(ctx);
   const M = MOVES[key];
   if (!M || movePower(key) <= 0) return 0;
@@ -774,7 +800,11 @@ function battle(team, enemies, opts = {}) {
 
     for (const q of queue) {
       const u = q.u;
+      // The bundle ends the battle as soon as one side is down (`br`/`sr`): nobody
+      // else acts, and burn or poison cannot change who won.
+      if (!aliveFoes().length || !aliveAllies().length) break;
       if (u.hp <= 0) continue;
+      let enraged = null;
       if (q.side === 'ally' && !activeAllies.includes(u)) continue;
       if (q.side === 'enemy' && !activeFoes.includes(u)) continue;
       const isAlly = q.side === 'ally';
@@ -824,17 +854,7 @@ function battle(team, enemies, opts = {}) {
                 if (row && MOVES[key]?.cat === 'phys') row.physical += dealt;
                 else if (row && MOVES[key]?.cat === 'spec') row.special += dealt;
               }
-              // Er runs once per damaging ally action, after that action; not per
-              // multi-hit impact and not for damage over time.
-              const boss = foes.find(f => f.rageMax && f.hp > 0);
-              if (bossFight && boss && target === boss) {
-                bossRage(boss, allies, {
-                  rng, kind, enemyPower, ...hitOpts,
-                  burstMove: opts.burstMove, counterMove: opts.counterMove,
-                  events: opts.events,
-                  ...(roleTracker ? { roleTracker } : {}),
-                });
-              }
+              if (bossFight && target.rageMax && target.hp > 0) enraged = target;
             }
           }
         } else {
@@ -853,7 +873,7 @@ function battle(team, enemies, opts = {}) {
       // The game ticks a unit's burn/poison right after its own action (`Gs` in
       // the action resolver), even when a status blocked that action; a unit
       // that fainted never ticks. Damage over time never feeds `Er`.
-      if (u.hp > 0) {
+      if (u.hp > 0 && (isAlly ? aliveFoes() : aliveAllies()).length) {
         const dotStatus = u.status;
         const dot = tickDot(u, rng, !!u.rageMax, C.elite.hurt?.[eliteTier]);
         if (dot) {
@@ -867,6 +887,16 @@ function battle(team, enemies, opts = {}) {
             }
           }
         }
+      }
+      // Bundle `Co`: once per damaging ally action, after the attacker's own
+      // burn/poison tick (`Go`); not per multi-hit impact nor for damage over time.
+      if (enraged && aliveAllies().length) {
+        bossRage(enraged, allies, {
+          rng, kind, enemyPower, ...hitOpts,
+          burstMove: opts.burstMove, counterMove: opts.counterMove,
+          events: opts.events,
+          ...(roleTracker ? { roleTracker } : {}),
+        });
       }
     }
 
@@ -913,7 +943,7 @@ function runMany(teamMons, makeEnemies, n, opts = {}) {
     GAME, MOVES, SPECIES, byId, isLegend, mulberry32, movePower, minPower, moveAcc,
     statsOf, maxHp, statMultiplier: STATS.statMultiplier, shinyBonusOf, STAT_KEYS: STATS.STAT_KEYS,
     TASTE_STATS: STATS.TASTE_STATS, tasteKey, effectiveness, profile, unit,
-    expectedDamage, battle, bossRage, combatRank, runMany, tasteBonus, tasteMult, usableMoves,
+    expectedDamage, battle, bossRage, mimic, combatRank, runMany, tasteBonus, tasteMult, usableMoves,
     // Bundle action-selection primitives (`Is`, `eo`, `So`). Exposed so tests and
     // the lab can pin the choice without replaying a whole battle.
     guaranteedKo, statusMoveFor, chooseMove, matchupScore,

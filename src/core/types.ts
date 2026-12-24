@@ -17,6 +17,8 @@ export interface Move {
 export interface Boss {
   id: number; set: 'elite' | 'mega'; place: string; region: string;
   zone: Record<string, any> & { weather: string | null };
+  /** Formas que se turnan en esta zona, una por semana y en este orden (`week.ts`). */
+  weekly?: number[];
 }
 export interface Game {
   config: Record<string, any>;

@@ -22,7 +22,7 @@ const fast = createSimulator(game, kernelModule());
 const useful = (g: Game, move: string, types: string[]) =>
   g.moves[move]?.power > 0 && types.every(t => (g.typeChart as unknown as Record<string, Record<string, number>>)[g.moves[move].type]?.[t] !== 0);
 
-test('mismos resultados que el motor en JS contra los 60 jefes', t => {
+test('mismos resultados que el motor en JS contra los 63 jefes', t => {
   let seed = Number(process.env.SEED ?? 7);
   const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2 ** 32; };
   const pick = <T>(list: readonly T[]) => list[Math.floor(rnd() * list.length)];

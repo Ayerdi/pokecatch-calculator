@@ -1,6 +1,6 @@
 // Pasa a la web lo que han encontrado `npm run data:search` y `data:search -- --goal=fast`.
 // Después hay que medir cada equipo con las tiradas de la calculadora: npm run data:measure
-// Uso: npm run data:publish-best [-- --goal=fast]   (con --goal publica solo esa búsqueda)
+// Uso: npm run data:publish-best [-- --goal=fast] [--bosses=386,38601]   (publica solo esa búsqueda o esos jefes)
 import fs from 'node:fs';
 import path from 'node:path';
 import { FASTER, fightTime } from '../src/core/clock.ts';
@@ -20,8 +20,9 @@ const best = read(file) as { engineSha256: string; teams: BestTeam[] };
 const sha = dataSha();
 const same = (a: Pick<BestTeam, 'team' | 'natures'>, b: Pick<BestTeam, 'team' | 'natures'>) => JSON.stringify([a.team, a.natures]) === JSON.stringify([b.team, b.natures]);
 const only = process.argv.find(a => a.startsWith('--goal='))?.slice(7);
+const bosses = process.argv.find(a => a.startsWith('--bosses='))?.slice(9).split(',').map(Number);
 function found(goal: Goal, bossId: number): Found | null {
-  if (only && only !== goal) return null;
+  if ((only && only !== goal) || (bosses && !bosses.includes(bossId))) return null;
   const source = path.join(outDir(goal), `${bossId}.json`);
   if (!fs.existsSync(source)) return null;
   const f: Found = read(source);
@@ -44,6 +45,7 @@ const sim = createSimulator(game, kernelModule());
 /** Tiempo por victoria a ×3 en las mismas tiradas que la validación de las búsquedas. */
 const pace = (t: BestTeam) => fightTime(sim.run(bestTeamMembers(t), { bossId: t.bossId, stage: 6, phase: 'day', weather: 'zone' }, 50_000_000, 100_000, false), 3)?.perWin ?? Infinity;
 best.teams = best.teams.map(old => {
+  if (bosses && !bosses.includes(old.bossId)) return old;
   const f = found('safe', old.bossId);
   let next: BestTeam = old;
   if (f) {

@@ -1,5 +1,6 @@
 // Importa motor y datos desde una copia local de PokéCatch Lab (solo lectura).
 // Uso: npm run data:import -- /ruta/a/pokecacth --version=v0.6.311 --build=3d4b31f6fd
+// Con --keep-engine trae solo los datos y deja el motor de src/engine/ como está.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -20,10 +21,16 @@ const write = (file: string, value: unknown) => {
 
 const ENGINE = ['engine-core', 'stats', 'status-rules', 'weather-rules', 'elite-knobs'];
 const hash = crypto.createHash('sha256');
-const sources = ENGINE.map(name => [name, fs.readFileSync(path.join(ENGINE_LAB, `tools/sim/${name}.mjs`))] as const);
-// Se comprueba antes de escribir: sin esta regla las cifras de equipos frágiles salen infladas.
-if (!sources[0][1].includes('missPity')) throw new Error('El motor de origen no incluye missPity. No se ha tocado nada.');
-if (!sources[0][1].includes("'struggle'")) throw new Error('El motor de origen no incluye Forcejeo (struggle). No se ha tocado nada.');
+const engineDir = args.includes('--keep-engine') ? path.join(ROOT, 'src/engine') : path.join(ENGINE_LAB, 'tools/sim');
+const sources = ENGINE.map(name => [name, fs.readFileSync(path.join(engineDir, `${name}.mjs`))] as const);
+// Se comprueba antes de escribir. Reglas del juego que han faltado alguna vez, con el texto que las delata:
+// un motor sin ellas da cifras falsas. test/rules.test.ts comprueba que además funcionan.
+const RULES: Record<string, string> = {
+  'acertar tras un fallo': 'missPity', 'Forcejeo': "'struggle'", 'Ditto': 'mimic(', 'el Fuego descongela': "M.type === 'fire'",
+  'el clima al elegir el estallido': 'bestMoveAgainstAll(boss, alive, ctx)', 'la furia después del veneno': 'enraged',
+};
+const missing = Object.keys(RULES).filter(rule => !sources[0][1].includes(RULES[rule]));
+if (missing.length) throw new Error(`Al motor de origen le falta: ${missing.join(', ')}. No se ha tocado nada. Con --keep-engine se importan solo los datos.`);
 for (const [name, source] of sources) {
   hash.update(source);
   fs.writeFileSync(path.join(ROOT, `src/engine/${name}.mjs`), source);
@@ -84,7 +91,7 @@ const ZONE_KEYS = ['id', 'species', 'name', 'region', 'hp', 'power', 'eliteAdj',
   'eliteChromaByForm', 'eliteOverride', 'eliteHp', 'eliteP', 'forms', 'burst', 'counter', 'weather'];
 const placeOf = (entry: any, base: any): string =>
   entry.set === 'rotation' ? game.megaRaid.find((r: any) => r.id === entry.bossId).zone : base.name;
-const bosses = best.bosses.map((entry: any) => {
+const bosses = best.bosses.flatMap((entry: any) => {
   const base = game.zones.find((z: any) => z.id === entry.zoneId || z.species === entry.zoneId);
   let zone = base;
   if (entry.set === 'rotation') {
@@ -93,11 +100,14 @@ const bosses = best.bosses.map((entry: any) => {
     zone = { ...withMegaRaidZone(game, base ?? { id: entry.zoneId, species: spec.num, forms: null, weather: null }, entry.bossId), forms: [entry.bossId] };
   }
   if (!zone) throw new Error(`Sin zona para el jefe ${entry.bossId}`);
-  return {
+  const boss = {
     id: entry.bossId, set: entry.set === 'rotation' ? 'mega' : 'elite',
     place: PLACE_ES[placeOf(entry, base)] ?? placeOf(entry, base), region: entry.set === 'rotation' ? 'kalos' : base.region,
     zone: { ...Object.fromEntries(ZONE_KEYS.filter(k => zone[k] != null).map(k => [k, zone[k]])), weather: zone.weather ?? null },
   };
+  // Deoxys cambia de forma cada semana, y cada una es otro combate: PS, daño y estadísticas propios.
+  if (boss.set === 'mega' || !(zone.forms?.length > 1)) return [boss];
+  return zone.forms.map((id: number) => ({ ...boss, id, weekly: zone.forms, zone: { ...boss.zone, forms: [id] } }));
 });
 const slim = {
   config: game.config, types: Object.fromEntries(Object.entries(game.types).map(([k, t]: any) => [k, { name: t.name, color: t.color }])),
@@ -109,11 +119,13 @@ const sha = hash.digest('hex');
 const dataFile = (f: string) => path.join(ROOT, 'public/data', f);
 const old = fs.existsSync(dataFile('best-teams.json')) ? JSON.parse(fs.readFileSync(dataFile('best-teams.json'), 'utf8')) : null;
 const same = old?.engineSha256 === sha && fs.existsSync(dataFile('game.json')) && fs.readFileSync(dataFile('game.json'), 'utf8') === JSON.stringify(slim);
-const teams = best.bosses.map((entry: any) => {
-  const kept = old?.teams.find((t: any) => t.bossId === entry.bossId && t.search);
-  if (kept) return same ? kept : { ...kept, measured: null, subs: null, fast: null };
+const teams = bosses.map((boss: any) => {
+  const kept = old?.teams.find((t: any) => t.bossId === boss.id && t.search);
+  if (kept) return same ? kept : { ...kept, measured: null, subs: null, fast: kept.fast ? { ...kept.fast, measured: null } : null };
+  // Una forma nueva de un jefe empieza con el equipo de la primera, hasta que se le busque el suyo.
+  const entry = best.bosses.find((b: any) => b.bossId === boss.id) ?? best.bosses.find((b: any) => boss.weekly?.includes(b.bossId));
   const source = audited.bosses.find((b: any) => b.bossId === entry.bossId && b.confirmed) ?? entry;
-  return { bossId: entry.bossId, team: source.teamIds, ...(source.natures ? { natures: source.natures } : {}), measured: null, search: null };
+  return { bossId: boss.id, team: source.teamIds, ...(source.natures ? { natures: source.natures } : {}), measured: null, search: null };
 });
 
 fs.mkdirSync(path.join(ROOT, 'public/data'), { recursive: true });

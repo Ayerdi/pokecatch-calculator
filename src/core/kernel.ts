@@ -16,7 +16,7 @@ export interface Fighter { id: number; types: string[]; level: number; st: Recor
 export interface Scene { boss: Fighter; power: number; tier: number; weather: string | null; night: boolean; burst?: string; counter?: string; key: string }
 type Move = Game['moves'][string];
 
-const MOVES = 34, STS = 12, KOS = 16, BITS = 4096, MOVE = 34;
+const MOVES = 34, STS = 12, KOS = 16, BITS = 4096, MOVE = 35;
 const AT = { sts: 3, koN: 15, koDamage: 24, koMove: 168, best: 312, counter: 321, burst: 330, group: 339, moves: 339 + 9 * MOVES };
 const TABLE = AT.moves + MOVES * MOVE;
 const RULES = 34, BODY = 5;
@@ -34,7 +34,9 @@ export function createKernel(module: WebAssembly.Module, game: Game, E: any) {
   const cache = new Map<string, Float64Array>();
   let current: string[] = [];
 
-  function table(a: Fighter, d: Fighter, mult: number, scene: Scene, isBoss: boolean): Float64Array {
+  function table(own: Fighter, d: Fighter, mult: number, scene: Scene, isBoss: boolean): Float64Array {
+    // Ditto ataca como si fuera el rival; los movimientos de estado siguen siendo los suyos.
+    const a: Fighter = E.mimic(own, d);
     const moveOf = (k: string): Move => E.MOVES[k];
     const scale = (status: string, stat: string) => { const x = cfg.statusFx?.STAT?.[status]; return x && x[0] === stat ? x[1] : 1; };
     const stat = (k: string, h: string, t: string) => {
@@ -44,32 +46,32 @@ export function createKernel(module: WebAssembly.Module, game: Game, E: any) {
         : [a.st.spa * scale(h, 'spa'), d.st.spd * scale(t, 'spd')];
     };
     const eff = (k: string) => E.effectiveness(moveOf(k).type, d.types) as number;
-    const typed = (k: string, weather: boolean) => {
+    const typed = (k: string) => {
       const type = moveOf(k).type;
       const stab = typesOf.get(a.id)!.includes(type) ? 1.5 : 1;
-      const wx = weather ? weatherDamageMult(scene.weather, type, scene.night) : 1;
+      const wx = weatherDamageMult(scene.weather, type, scene.night);
       return wx === 1 ? stab : stab * wx;
     };
     const base = (P: number, atk: number, def: number) => (2 * a.level / 5 + 2) * P * atk / Math.max(1, def) / 50 + 2;
     /** Daño antes del crítico y del azar. El orden de las operaciones es el del motor: cambia el redondeo. */
     const before = (k: string, P: number, h: string, t: string) => {
       const [atk, def] = stat(k, h, t);
-      return base(P, atk, def) * typed(k, true) * eff(k) * cfg.levelGap ** (a.level - d.level);
+      return base(P, atk, def) * typed(k) * eff(k) * cfg.levelGap ** (a.level - d.level);
     };
-    const expected = (k: string, h: string, t: string, weather: boolean) => {
+    const expected = (k: string, h: string, t: string) => {
       const [atk, def] = stat(k, h, t);
-      return base(power(k), atk, def) * typed(k, weather) * eff(k) * E.moveAcc(k) / 100;
+      return base(power(k), atk, def) * typed(k) * eff(k) * E.moveAcc(k) / 100;
     };
     // El motor multiplica la precisión en otro sitio al elegir: se respeta para que los empates caigan igual.
-    const worth = (k: string, h: string, t: string, weather: boolean) => {
+    const worth = (k: string, h: string, t: string) => {
       const [atk, def] = stat(k, h, t);
-      return base(power(k), atk, def) * E.moveAcc(k) / 100 * typed(k, weather) * eff(k);
+      return base(power(k), atk, def) * E.moveAcc(k) / 100 * typed(k) * eff(k);
     };
     const damaging = a.moves.filter(k => moveOf(k) && power(k) > 0);
-    const best = (h: string, t: string, weather: boolean) => {
+    const best = (h: string, t: string) => {
       let top: string | null = null;
       let v = 0;
-      for (const k of damaging) if (eff(k) > 0 && worth(k, h, t, weather) > v) { v = worth(k, h, t, weather); top = k; }
+      for (const k of damaging) if (eff(k) > 0 && worth(k, h, t) > v) { v = worth(k, h, t); top = k; }
       return top ?? (damaging.length ? 'struggle' : null);
     };
     const list: string[] = isBoss ? [...damaging] : [];
@@ -79,7 +81,7 @@ export function createKernel(module: WebAssembly.Module, game: Game, E: any) {
       return list.indexOf(k);
     };
     const out = new Float64Array(TABLE);
-    const sts = a.moves.filter(k => moveOf(k) && power(k) <= 0 && moveOf(k).status && (!moveOf(k).type || eff(k) !== 0));
+    const sts = own.moves.filter(k => moveOf(k) && power(k) <= 0 && moveOf(k).status && (!moveOf(k).type || eff(k) !== 0));
     if (sts.length > STS) throw new Error('Demasiados movimientos de estado');
     out[0] = sts.length;
     const kos = damaging.map((k, i) => ({ k, i })).filter(({ k }) => eff(k) !== 0)
@@ -87,7 +89,7 @@ export function createKernel(module: WebAssembly.Module, game: Game, E: any) {
     // Reacción sin guion: el movimiento propio de potencia media y, si no hay, uno flojo de otro tipo.
     const stab = [...new Set(damaging.filter(k => a.types.includes(moveOf(k).type) && raw(moveOf(k).type, d.types) !== 0))].sort((x, y) => power(x) - power(y));
     const weakest = (h: string, t: string) => {
-      const top = best(h, t, false);
+      const top = best(h, t);
       const rest = damaging.filter(k => k !== top && raw(moveOf(k).type, d.types) !== 0);
       const off = rest.filter(k => !a.types.includes(moveOf(k).type));
       return (off.length ? off : rest).slice().sort((x, y) => power(x) - power(y))[0] ?? top;
@@ -95,7 +97,7 @@ export function createKernel(module: WebAssembly.Module, game: Game, E: any) {
     const scripted = (k: string | undefined) => (k && moveOf(k) && raw(moveOf(k).type, d.types) !== 0 ? k : null);
     HITTER.forEach((h, hi) => TARGET.forEach((t, ti) => {
       const c = hi * 3 + ti;
-      out[AT.best + c] = index(best(h, t, true));
+      out[AT.best + c] = index(best(h, t));
       let n = 0;
       let top = 0;
       for (const { k } of kos) {
@@ -114,10 +116,10 @@ export function createKernel(module: WebAssembly.Module, game: Game, E: any) {
       out[AT.counter + c] = index(counter ? scripted(counter) ?? weakest(h, t) : stab.length ? stab[(stab.length - 1) >> 1] : weakest(h, t));
       if (!burst) out[AT.burst + c] = -2;
       else if (!moveOf(burst)) { const k = weakest(h, t); out[AT.burst + c] = k ? index(k) : -2; } else {
-        const k = scripted(burst) ?? best(h, t, false);
+        const k = scripted(burst) ?? best(h, t);
         out[AT.burst + c] = k ? index(k) : -2;
       }
-      damaging.forEach((k, i) => { out[AT.group + c * MOVES + i] = eff(k) > 0 ? expected(k, h, t, false) : 0; });
+      damaging.forEach((k, i) => { out[AT.group + c * MOVES + i] = eff(k) > 0 ? expected(k, h, t) : 0; });
     }));
     sts.forEach((k, i) => { out[AT.sts + i] = index(k); });
     out[1] = isBoss ? damaging.length : 0;
@@ -136,8 +138,9 @@ export function createKernel(module: WebAssembly.Module, game: Game, E: any) {
       out[at + 4] = multi == null ? 1 : Array.isArray(multi) ? multi.length : Number(multi) || 2;
       out[at + 5] = M.cat === 'spec' ? 1 : 0;
       out[at + 6] = Array.isArray(multi) ? 1 : 0;
+      out[at + 7] = M.type === 'fire' ? 1 : 0;
       if (powers.length > 3) throw new Error('Demasiados golpes');
-      if (P > 0) powers.forEach((p, j) => HITTER.forEach((h, hi) => TARGET.forEach((t, ti) => { out[at + 7 + j * 9 + hi * 3 + ti] = before(k, p, h, t); })));
+      if (P > 0) powers.forEach((p, j) => HITTER.forEach((h, hi) => TARGET.forEach((t, ti) => { out[at + 8 + j * 9 + hi * 3 + ti] = before(k, p, h, t); })));
     });
     return out.slice(0, AT.moves + list.length * MOVE);
   }

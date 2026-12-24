@@ -7,6 +7,7 @@ import { num, rate, wilson } from '../core/stats.ts';
 import { fastOf } from '../core/subs.ts';
 import type { Owned } from '../core/owned.ts';
 import type { BestTeam, Game, Sub } from '../core/types.ts';
+import { isOut } from '../core/week.ts';
 import { Art, Types } from './art.tsx';
 import { GoalPicker } from './bits.tsx';
 import { TeamStrip } from './Extras.tsx';
@@ -119,7 +120,7 @@ export function BestTeams({ game, dex, teams: all, own, goal, onGoal, onLoad }: 
             <li key={t.bossId}>
               <div className="best-boss">
                 <Art species={s} shiny />
-                <div><h2>{s.name}</h2><small>{boss.set === 'mega' ? 'Incursión Mega' : boss.place}</small><Types species={s} game={game} /></div>
+                <div><h2>{s.name}</h2><small>{boss.set === 'mega' ? 'Incursión Mega' : boss.place}{isOut(boss) && <em className="out-now"> esta semana</em>}</small><Types species={s} game={game} /></div>
               </div>
               <TeamStrip team={bestTeamMembers(t)} dex={dex} own={own} />
               <div className="best-rate">

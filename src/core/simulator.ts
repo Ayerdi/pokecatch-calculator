@@ -104,12 +104,13 @@ export function createSimulator(game: Game, module?: WebAssembly.Module) {
     const sc = scenario(c);
     const boss = sc.make();
     const unit = E.unit(id, { level: 100, rank: sc.rank, zone: true });
+    const hitter = E.mimic(unit, boss);
     const ctx = { weather: sc.opts.weather, night: sc.opts.night };
     const top = (a: any, d: any, cat: string, extra: string[] = []) =>
       Math.max(0, ...[...a.moves, ...extra].filter(k => game.moves[k]?.cat === cat).map(k => E.expectedDamage(a, d, k, ctx) as number));
     const scripted = [sc.opts.burstMove, sc.opts.counterMove].filter(Boolean);
     return {
-      attack: top(unit, boss, 'phys') >= top(unit, boss, 'spec') ? 'atk' : 'spa',
+      attack: top(hitter, boss, 'phys') >= top(hitter, boss, 'spec') ? 'atk' : 'spa',
       defense: top(boss, unit, 'phys', scripted) >= top(boss, unit, 'spec', scripted) ? 'def' : 'spd',
     };
   }

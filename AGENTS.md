@@ -6,7 +6,16 @@ El método y el proceso de búsqueda están en `README.md`. Aquí va lo que hay 
 
 ## Reglas que no se saltan
 
-1. **No edites `src/engine/*.mjs`.** Son copia literal de PokéCatch Lab y los reemplaza `npm run data:import`. Si una regla está mal, se corrige en el Lab y se importa. El Lab se abre solo para leer. Hay una excepción pendiente: Forcejeo (`struggle` en `engine-core.mjs`) se añadió aquí porque el Lab no lo tiene. `data:import` se niega a copiar un motor sin esa regla.
+1. **`src/engine/` sale de PokéCatch Lab, y el Lab se abre solo para leer.** `engine-core.mjs` va por delante: estas reglas se añadieron aquí porque el Lab no las tiene, y están comprobadas con el código del juego:
+   - Forcejeo (`struggle`).
+   - Un golpe de Fuego descongela a quien lo recibe. Si es el jefe, no se puede volver a dormir ni congelar durante unos turnos.
+   - El jefe cuenta el clima al elegir el estallido y el contraataque.
+   - El combate acaba en cuanto cae un bando: el veneno ya no puede darle la vuelta.
+   - El veneno o la quemadura del que ataca actúa antes que la furia del jefe.
+   - Un aliado que despierta puede hacerse daño por la confusión en ese mismo turno.
+   - Ditto ataca como el rival (`mimic`).
+
+   `npm run data:import` se niega a copiar un motor sin ellas. Con `--keep-engine` trae solo los datos. `test/rules.test.ts` prueba cada una.
 2. **Los dos motores dan lo mismo, tirada a tirada.** `native/src/lib.rs` replica el combate de JavaScript, incluido cuántos números al azar gasta y en qué orden. Si cambia una regla, cambian los dos, y se compila con `npm run build:kernel`. `kernel.wasm` va en el repositorio porque CI no lo compila.
 3. **No cambies las semillas** (`1 + i × 104729`). Las cifras publicadas, los enlaces y los tests dependen de ellas.
 4. **No escribas a mano `public/data/*.json`.** Salen de los scripts `data:*`. Si cambian el motor o `game.json`, las mediciones y búsquedas anteriores ya no valen.
@@ -37,7 +46,8 @@ El método y el proceso de búsqueda están en `README.md`. Aquí va lo que hay 
 - **Elegir entre muchos candidatos premia la suerte.** Se criba con unas tiradas y se confirma con otras nuevas. Para recomendar un cambio se piden 3 errores típicos (`clearDiff`), no el 95 % habitual.
 - **La cifra que se promete es la que sale al aplicar.** La ronda final de cada búsqueda usa las mismas 10.000 tiradas que «Simular 10.000».
 - **Las naturalezas pueden estar a medias.** `Nature.levels` solo existe si no están al máximo. Compáralas con `sameNature`.
-- **Un `Member` sin `level` es de nivel 100.**
+- **Un `Member` sin `level` es de nivel 100.** Diez niveles de menos en uno solo pueden bajar un equipo del 54 % al 12 %: no pierdas ese campo al copiar equipos.
+- **Deoxys son cuatro jefes** (`Boss.weekly`), y `src/core/week.ts` dice cuál toca. El juego cuenta las semanas desde el lunes a las 00:00 UTC.
 - **Hay formas que solo cambian de aspecto.** `looks()` dice si dos pelean igual.
 - **Los enlaces antiguos tienen que seguir abriendo.** Si amplías el formato, añade; no cambies lo que ya significa algo.
 - **Nunca compares Pokémon por subir con naturaleza neutra.** Contra Groudon primal, el mismo equipo pasa del 77 % al 99,9 % con las suyas, y cambia quién conviene.
