@@ -18,8 +18,9 @@ type Rounds = number[][];
  * Contra un jefe fácil sobra algún hueco, y como cada acción dura lo mismo, uno flojo que cae pronto ahorra un par de
  * segundos. Es menos de lo que se equivoca el cálculo del tiempo: si uno decente tarda casi igual, entra él.
  * `flimsy`: es flojo quien no llega a esta parte de la fuerza típica de su equipo. `sameTime`: cuánto más se puede tardar.
+ * `sameWins`: cuánto menos se puede ganar.
  */
-export const FLIMSY = 0.75, SAME_TIME = 0.04;
+export const FLIMSY = 0.75, SAME_TIME = 0.04, SAME_WINS = 0.005;
 
 const natureKey = ({ nature: n }: Member) => (n ? [n.up, n.down, ...Object.entries(n.levels ?? {})].join('-') : '');
 /** Lo que comparten las dos búsquedas: eliminatorias con las mismas tiradas para todos y comprobación en tiradas nuevas. */
@@ -77,12 +78,16 @@ const ROUND_MS = 2500;
 /** Victorias primero. El daño ordena a los que aún pierden y las rondas a los que ya ganan siempre. */
 const safeValue = (r: RunStats) => (r.wins + 0.5 * r.damage) / r.trials - (r.rounds / r.trials) * 2e-4;
 const safeGoal = (r: RunStats) => (r.wins + 0.02 * r.damage) / r.trials - (r.rounds / r.trials) * 1e-5;
-const put = (t: Member[], i: number, m: Member) => t.map((x, k) => (k === i ? m : x));
+/** Con `i` igual al número de miembros, lo añade al final. */
+const put = (t: Member[], i: number, m: Member) => (i === t.length ? [...t, m] : t.map((x, k) => (k === i ? m : x)));
+/** Huecos que se pueden tocar: los de cada miembro y, si cabe alguien más, uno nuevo. */
+const slotsOf = (t: Member[]) => Array.from({ length: Math.min(6, t.length + 1) }, (_, i) => i);
 
 /**
- * El mejor equipo de seis que sale de tus Pokémon, cada uno con el nivel, el rango y la naturaleza que tiene.
+ * El mejor equipo de hasta seis que sale de tus Pokémon, cada uno con el nivel, el rango y la naturaleza que tiene.
  * Parte de varios equipos distintos, prueba todos los cambios de un hueco y el orden, y cuando nada mejora prueba
- * cambios de dos en dos. Devuelve hasta dos, el que mejor cumple `aim` primero. Vacío si no te llega para seis.
+ * cambios de dos en dos. Devuelve hasta dos, el que mejor cumple `aim` primero.
+ * Para el más rápido prueba también a dejar gente en casa.
  */
 export async function searchMyTeam({ fighters, power, seeds, bossId, dex, run, aim = 'safe', onProgress = () => {}, budget = MY_TEAM_BUDGET }: {
   /** De más a menos fuerte: con ese orden se completan los equipos de partida. */
@@ -104,9 +109,9 @@ export async function searchMyTeam({ fighters, power, seeds, bossId, dex, run, a
   };
   function singles(t: Member[]): Member[][] {
     const out: Member[][] = [];
-    for (let i = 0; i < 6; i++) {
+    for (const i of slotsOf(t)) {
       for (const m of fighters) if (!t.includes(m) && !slotBlock(dex.get(m.id)!, i, t, bossId, dex)) out.push(put(t, i, m));
-      for (let j = i + 1; j < 6; j++) { const x = [...t]; [x[i], x[j]] = [x[j], x[i]]; out.push(x); }
+      for (let j = i + 1; j < t.length; j++) { const x = [...t]; [x[i], x[j]] = [x[j], x[i]]; out.push(x); }
     }
     return out;
   }
@@ -121,10 +126,10 @@ export async function searchMyTeam({ fighters, power, seeds, bossId, dex, run, a
   }
   function doubles(t: Member[]): Member[][] {
     const from = mix();
-    if (from.length < 2) return [];
+    if (from.length < 2 || t.length < 2) return [];
     return some(budget.doubles, () => {
-      const i = Math.floor(rnd() * 6);
-      return put(put(t, i, pick(from)), (i + 1 + Math.floor(rnd() * 5)) % 6, pick(from));
+      const i = Math.floor(rnd() * t.length);
+      return put(put(t, i, pick(from)), (i + 1 + Math.floor(rnd() * (t.length - 1))) % t.length, pick(from));
     });
   }
   async function climb(t: Member[], say: (step: number) => void): Promise<Member[]> {
@@ -156,7 +161,7 @@ export async function searchMyTeam({ fighters, power, seeds, bossId, dex, run, a
   /** Cambia a los flojos por alguien decente cuando el equipo tarda casi lo mismo y no gana menos. */
   async function firm(t: Member[]): Promise<Member[]> {
     if (!power) return t;
-    const floor = FLIMSY * t.map(power).sort((a, b) => a - b)[3];
+    const floor = FLIMSY * t.map(power).sort((a, b) => a - b)[t.length >> 1];
     const weak = t.filter(m => power(m) < floor);
     if (!weak.length) return t;
     await keepPace(t);
@@ -169,13 +174,27 @@ export async function searchMyTeam({ fighters, power, seeds, bossId, dex, run, a
       const short = await race(options, [[40, 60], [200, 12], [1000, 4]]);
       const runs = await run(short, budget.final, 0, () => {});
       const ok = short.map((x, k) => ({ x, r: runs[k] }))
-        .filter(({ r }) => r.wins > base.wins - 0.005 * budget.final && msOf(r) / r.wins < (1 + SAME_TIME) * msOf(base) / base.wins)
+        .filter(({ r }) => r.wins > base.wins - SAME_WINS * budget.final && msOf(r) / r.wins < (1 + SAME_TIME) * msOf(base) / base.wins)
         .sort((a, b) => order(a.r, b.r));
       if (ok.length) t = ok[0].x;
     }
     return t;
   }
-  const first = [...seeds, []].map(fill).filter(t => t.length === 6 && legal(t));
+  /** Deja en casa a quien sobra: sin él se gana igual y no se tarda más. */
+  async function trim(t: Member[]): Promise<Member[]> {
+    const [base] = await run([t], budget.final, 0, () => {});
+    let best = base;
+    while (best.wins && t.length > 1) {
+      const options = t.map((_, i) => t.filter((_, k) => k !== i));
+      const runs = await run(options, budget.final, 0, () => {});
+      const [next] = options.map((x, k) => ({ x, r: runs[k] }))
+        .filter(({ r }) => r.wins > base.wins - SAME_WINS * budget.final && order(r, best) <= 0).sort((a, b) => order(a.r, b.r));
+      if (!next) break;
+      [t, best] = [next.x, next.r];
+    }
+    return t;
+  }
+  const first = [...seeds, []].map(fill).filter(t => t.length && legal(t));
   if (!first.length) return { teams: [], tried: 0 };
   const locals: Member[][] = [];
   const ban = new Set<Member>();
@@ -193,7 +212,7 @@ export async function searchMyTeam({ fighters, power, seeds, bossId, dex, run, a
     locals.push(t);
   }
   onProgress(0.97, 'Midiendo los finalistas');
-  if (aim === 'fast') for (let i = 0; i < locals.length; i++) locals[i] = await firm(locals[i]);
+  if (aim === 'fast') for (let i = 0; i < locals.length; i++) locals[i] = await firm(await trim(locals[i]));
   const seen = new Set<string>();
   // Los de partida también se miden: buscar el más rápido nunca puede acabar en uno más lento que los que ya tenías.
   const finalists = [...locals, ...(aim === 'fast' ? first : [])].filter(t => !seen.has(setOf(t)) && !!seen.add(setOf(t)));
@@ -249,7 +268,7 @@ export async function searchUpgrades({ team, fighters, raisable, likely, bossId,
   let current = team;
   const swapsWith = (list: Member[]) => {
     const out: Member[][] = [];
-    for (const m of list) for (let i = 0; i < 6; i++) {
+    for (const m of list) for (const i of slotsOf(current)) {
       if (!origin.has(current[i]) && !current.includes(m) && !slotBlock(dex.get(m.id)!, i, current, bossId, dex)) out.push(put(current, i, m));
     }
     return out;

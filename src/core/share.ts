@@ -11,6 +11,11 @@ export const DEFAULT_BONUS = 0.1;
 export const newMember = (id: number, bonus = DEFAULT_BONUS): Member =>
   ({ id, shiny: true, bonus, rank: 5, nature: null, ban: [] });
 
+/** Los que van, sin huecos. En el juego se puede entrar con menos de seis. */
+export const membersOf = (team: readonly Slot[]): Member[] => team.filter(m => m !== null);
+/** Seis huecos, con los libres al final. */
+export const padTeam = (team: readonly Slot[]): Slot[] => Array.from({ length: 6 }, (_, i) => team[i] ?? null);
+
 /** Equipo publicado tal cual: si la fuente no trae naturalezas, van neutras. */
 export const bestTeamMembers = (t: BestTeam): Member[] =>
   t.team.map((id, i) => ({ ...newMember(id), nature: t.natures?.[i] ?? null }));
@@ -75,8 +80,7 @@ export function decodeState(query: string, game: Game, weathers: readonly string
   const stage = Number(p.get('etapa') ?? 6);
   const phase = PHASES.find(k => PHASE_CODE[k] === p.get('fase')) ?? 'day';
   const weather = p.get('clima') ?? 'zone';
-  const team = (p.get('equipo') ?? '').split(',').slice(0, 6).map(t => decodeMember(t, game));
-  while (team.length < 6) team.push(null);
+  const team = padTeam((p.get('equipo') ?? '').split(',').slice(0, 6).map(t => decodeMember(t, game)));
   return {
     conditions: {
       bossId, phase,

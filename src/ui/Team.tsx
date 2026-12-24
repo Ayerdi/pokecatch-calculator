@@ -4,6 +4,7 @@ import type { BoostStat, Conditions, Game, Member, Slot } from '../core/types.ts
 import type { SimPool } from '../core/pool.ts';
 import type { Simulator } from '../core/simulator.ts';
 import { num, pct } from '../core/stats.ts';
+import { membersOf } from '../core/share.ts';
 import { Art, Types } from './art.tsx';
 import { Dialog } from './bits.tsx';
 import { BOOST } from '../core/natures.ts';
@@ -30,6 +31,7 @@ export function Team({ game, dex, team, issues, onPick, onEdit, onChange, onLibr
   onChange: (team: Slot[]) => void; onLibrary: () => void;
 }) {
   const set = (slot: number, value: Slot) => onChange(team.map((m, i) => (i === slot ? value : m)));
+  const count = team.filter(m => m).length;
   const shinies = team.filter(m => m?.shiny).map(m => m!.bonus);
   const common = shinies.length && shinies.every(b => b === shinies[0]) ? shinies[0] : shinies.length ? null : 0.1;
   return (
@@ -78,6 +80,7 @@ export function Team({ game, dex, team, issues, onPick, onEdit, onChange, onLibr
           );
         })}
       </ol>
+      {!issues.length && count < 6 && <p className="hint">{count === 1 ? 'Va 1 Pokémon' : `Van ${count} Pokémon`}. Con menos de seis, el jefe se enfurece antes: cada golpe le sube la furia {num(6 / count, 1)} en lugar de 1. Está contado.</p>}
       {issues.length > 0 && <ul className="issues" role="status">{issues.map(t => <li key={t}>{t}</li>)}</ul>}
     </section>
   );
@@ -140,7 +143,7 @@ export function MemberEditor({ game, dex, team, slot, legal, nature: focus, cond
         {member.nature?.levels && <p className="hint">La tuya está a medio entrenar: {natureSpoken(member.nature)}. Si la cambias aquí, se pone al máximo.</p>}
         {!!up !== !!down && <p className="hint hint-warn">Elige también la otra estadística: la naturaleza sube una y baja otra.</p>}
         <NatureAdvice
-          team={team} slot={slot} legal={legal} focus={focus} name={s.name} bossName={dex.get(conditions.bossId)!.name} conditions={conditions} sim={sim} pool={pool}
+          team={membersOf(team)} slot={membersOf(team.slice(0, slot)).length} legal={legal} focus={focus} name={s.name} bossName={dex.get(conditions.bossId)!.name} conditions={conditions} sim={sim} pool={pool}
           onPick={n => { setUp(n?.up ?? ''); setDown(n?.down ?? ''); onSave({ ...member, nature: n }); }}
         />
         <h3 className="group-title">Movimientos <span>{moves.length - member.ban.length} de {moves.length}</span></h3>

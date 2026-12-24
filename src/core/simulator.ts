@@ -49,7 +49,7 @@ export function createSimulator(game: Game, module?: WebAssembly.Module) {
   function run(team: Member[], c: Conditions, from: number, trials: number, detail = true): RunStats {
     const sc = scenario(c);
     const options = team.map(m => unitOptions(m, sc.rank));
-    if (kernel && team.length === 6) {
+    if (kernel && team.length) {
       const { weather, night, burstMove, counterMove } = sc.opts;
       const key = [c.bossId, c.stage, weather, night].join();
       if (scene?.key !== key) scene = { key, boss: sc.make() as unknown as Fighter, power: sc.power, tier: sc.rank, weather, night, burst: burstMove, counter: counterMove };

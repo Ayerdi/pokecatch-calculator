@@ -69,7 +69,7 @@ export function MyPc({ game, dex, box, bossId, goal, onGoal, onSearch, onImport,
       {box && strongest && (
         <section className="panel" aria-labelledby="pc-next">
           <h2 id="pc-next">¿A quién quieres ganar?</h2>
-          <p>{goal === 'fast' ? 'Elige jefe y te busco los seis de los tuyos con los que menos tardas en conseguir cada victoria.' : 'Elige jefe y te busco los seis de los tuyos que más le ganan.'}</p>
+          <p>{goal === 'fast' ? 'Elige jefe y te busco el equipo de los tuyos con el que menos tardas en conseguir cada victoria.' : 'Elige jefe y te busco el equipo de los tuyos que más le gana.'}</p>
           <form className="swap-tools" onSubmit={e => { e.preventDefault(); onSearch(target); }}>
             <label className="inline-field">Jefe
               <select value={target} onChange={e => setTarget(Number(e.target.value))}>

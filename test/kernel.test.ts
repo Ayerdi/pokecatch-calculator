@@ -42,7 +42,8 @@ test('mismos resultados que el motor en JS contra los 63 jefes', t => {
     } as Conditions;
     let team: Member[];
     do {
-      team = Array.from({ length: 6 }, () => {
+      // Uno de cada tres va con menos de seis.
+      team = Array.from({ length: rnd() < 0.33 ? 1 + Math.floor(rnd() * 5) : 6 }, () => {
         const s = pick(game.species);
         return { ...newMember(s.id, pick([0, 0.1, 0.2])), shiny: rnd() < 0.8, rank: rnd() < 0.7 ? 5 : Math.floor(rnd() * 6), nature: pick(ALL_NATURES), ban: vetoes(s, c.bossId) };
       });

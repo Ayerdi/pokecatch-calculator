@@ -19,7 +19,7 @@ type Move = Game['moves'][string];
 const MOVES = 34, STS = 12, KOS = 16, BITS = 4096, MOVE = 35;
 const AT = { sts: 3, koN: 15, koDamage: 24, koMove: 168, best: 312, counter: 321, burst: 330, group: 339, moves: 339 + 9 * MOVES };
 const TABLE = AT.moves + MOVES * MOVE;
-const RULES = 34, BODY = 5;
+const RULES = 35, STEP = 18, BODY = 5;
 const STATUS = ['', 'burn', 'poison', 'paralysis', 'sleep', 'freeze', 'confusion', 'tri'];
 // Los tres estados que cambian el ataque del que pega y los tres que cambian la defensa del que recibe.
 const HITTER = ['none', 'burn', 'poison'], TARGET = ['none', 'sleep', 'freeze'];
@@ -151,7 +151,7 @@ export function createKernel(module: WebAssembly.Module, game: Game, E: any) {
     return [
       s.power, Z.BURST ?? 1, Z.COUNTER ?? 0.3, elite.resist[s.tier] ?? 1, Z.RAGE, cfg.critChance, cfg.critMult, cfg.statusMoveChance ?? 0.3,
       cfg.fullPara, cfg.thaw, cfg.confusionSelfHit, B.PARA_BLOCK ?? 0, S?.PARA_TURNS ?? 3, S?.DOT_TURNS || 5, B.DOT_TURNS || 4,
-      B.LOCK_MAX ?? 2, B.LOCK_CD ?? 2, cfg.maxRounds, ...(cfg.multiHitOdds ?? [0.35, 0.35, 0.15, 0.15]), ...fade.flat(),
+      B.LOCK_MAX ?? 2, B.LOCK_CD ?? 2, cfg.maxRounds, 1, ...(cfg.multiHitOdds ?? [0.35, 0.35, 0.15, 0.15]), ...fade.flat(),
     ];
   }
   const body = (u: Fighter, boss: boolean, tier: number) => {
@@ -174,6 +174,9 @@ export function createKernel(module: WebAssembly.Module, game: Game, E: any) {
       current = [];
       current[6] = scene.key;
     }
+    memory[at + STEP] = 6 / units.length;
+    // Un hueco vacío es alguien sin vida: ni actúa ni lo elige nadie.
+    for (let i = units.length; i < 6; i++) { memory.fill(0, at + RULES + i * BODY, at + RULES + (i + 1) * BODY); current[i] = ''; }
     units.forEach((u, i) => {
       if (current[i] === u.pkey) return;
       const both = [`${scene.key}>${u.pkey}`, `${scene.key}<${u.pkey}`].map((key, back) => {

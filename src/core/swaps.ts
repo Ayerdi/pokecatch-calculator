@@ -29,9 +29,10 @@ export function legalSwaps(team: Member[], bossId: number, dex: Dex, options: Sw
     : distinctFighters([...dex.values()]).map(species => ({ species, member: newMember(species.id, options.bonus) })))
     .filter(({ species: s }) => (options.allowMega || !s.mega) && (options.allowLegend || !isLegend(s)));
   const out: Swap[] = [];
+  // Un hueco más allá del último miembro es uno libre: ahí el que entra no quita a nadie.
   for (const slot of options.slots) {
     for (const { species, member } of pool) {
-      if (species.id === team[slot].id || slotBlock(species, slot, team, bossId, dex)) continue;
+      if (species.id === team[slot]?.id || slotBlock(species, slot, team, bossId, dex)) continue;
       const next = [...team];
       next[slot] = member;
       out.push({ slot, species, team: next });

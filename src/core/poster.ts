@@ -142,7 +142,8 @@ export async function drawPoster(input: PosterInput): Promise<HTMLCanvasElement>
   const top = Math.max(...run.members.map(m => m.dealt), 1);
   const col = (W - 128) / 6;
   species.forEach((s, i) => {
-    const x = 64 + col * i;
+    // Con menos de seis, centrados.
+    const x = 64 + col * (i + (6 - species.length) / 2);
     const mid = x + col / 2;
     const art = teamArt[i];
     if (art) image(art, x + 14, 1046, col - 28);

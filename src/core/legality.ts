@@ -7,10 +7,7 @@ export const isLegend = (s: Species) => s.legendary || s.mythical;
 export function teamIssues(team: readonly Slot[], bossId: number, dex: Dex): string[] {
   const issues: string[] = [];
   const members = team.filter(m => m !== null).map(m => dex.get(m.id)).filter(s => s !== undefined);
-  if (members.length < 6) {
-    const missing = 6 - members.length;
-    issues.push(missing === 1 ? 'Falta 1 Pokémon.' : `Faltan ${missing} Pokémon.`);
-  }
+  if (!members.length) issues.push('Pon al menos un Pokémon.');
   const seen = new Map<number, Species>();
   for (const s of members) {
     const twin = seen.get(s.num);

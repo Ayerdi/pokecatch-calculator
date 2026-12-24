@@ -14,6 +14,7 @@ El método y el proceso de búsqueda están en `README.md`. Aquí va lo que hay 
    - El veneno o la quemadura del que ataca actúa antes que la furia del jefe.
    - Un aliado que despierta puede hacerse daño por la confusión en ese mismo turno.
    - Ditto ataca como el rival (`mimic`).
+   - Con menos de seis, cada golpe sube la furia del jefe 6 entre los que entraron (`RAGE_TEAM` en el juego).
 
    `npm run data:import` se niega a copiar un motor sin ellas. Con `--keep-engine` trae solo los datos. `test/rules.test.ts` prueba cada una.
 2. **Los dos motores dan lo mismo, tirada a tirada.** `native/src/lib.rs` replica el combate de JavaScript, incluido cuántos números al azar gasta y en qué orden. Si cambia una regla, cambian los dos, y se compila con `npm run build:kernel`. `kernel.wasm` va en el repositorio porque CI no lo compila.

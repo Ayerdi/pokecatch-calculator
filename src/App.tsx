@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { teamIssues, type Dex } from './core/legality.ts';
 import { ownedBox } from './core/owned.ts';
 import { isAbort, SimPool } from './core/pool.ts';
-import { bestTeamMembers, decodeState, encodeState, newMember, PHASES, type AppState } from './core/share.ts';
+import { bestTeamMembers, decodeState, encodeState, newMember, PHASES, membersOf, padTeam, type AppState } from './core/share.ts';
 import { readSave, type Box } from './core/save.ts';
 import { createSimulator } from './core/simulator.ts';
 import { formOfWeek, isOut } from './core/week.ts';
@@ -102,6 +102,7 @@ function App({ game, meta, best, dex }: Data) {
   const boss = game.bosses.find(b => b.id === conditions.bossId)!;
   const bossSpecies = dex.get(boss.id)!;
   const sheet = useMemo(() => sim.bossSheet(conditions), [sim, conditions]);
+  const members = useMemo(() => membersOf(team), [team]);
   const issues = useMemo(() => teamIssues(team, conditions.bossId, dex), [team, conditions.bossId, dex]);
   const key = useMemo(() => encodeState(state, game), [state, game]);
   const stale = outcome?.key !== key;
@@ -130,7 +131,7 @@ function App({ game, meta, best, dex }: Data) {
     setError(null);
     setProgress(0);
     setLive(null);
-    const members = target.team as Member[];
+    const members = membersOf(target.team);
     try {
       let last = 0;
       const [run] = await pool.runTeams([members], target.conditions, trials, {
@@ -187,7 +188,7 @@ function App({ game, meta, best, dex }: Data) {
     if (done && then === 'natures') setNatureRequest(n => n + 1);
   };
   const applyTeam = (next: Member[]) => {
-    const target = { conditions, team: next };
+    const target = { conditions, team: padTeam(next) };
     if (outcome && !stale && !reference) setReference(outcome);
     setState(target);
     void simulate(target, DEFAULT_TRIALS);
@@ -334,20 +335,20 @@ function App({ game, meta, best, dex }: Data) {
               />
               {own && outcome && !stale && <Breakdown outcome={outcome} dex={dex} bossHp={sheet.hp} />}
               <Swaps
-                own={own} team={team} conditions={conditions} stateKey={key} dex={dex} sim={sim} pool={pool} blocked={issues.length > 0 || busy}
+                own={own} team={members} conditions={conditions} stateKey={key} dex={dex} sim={sim} pool={pool} blocked={issues.length > 0 || busy}
                 request={swapRequest} onRequestDone={() => setSwapRequest(0)} onApply={applyTeam}
               />
               <NatureSearch
-                team={team} conditions={conditions} stateKey={key} dex={dex} pool={pool} blocked={issues.length > 0 || busy}
+                team={members} conditions={conditions} stateKey={key} dex={dex} pool={pool} blocked={issues.length > 0 || busy}
                 request={natureRequest} onRequestDone={() => setNatureRequest(0)} onApply={applyTeam}
               />
               <Compare
                 outcome={outcome} reference={reference} stale={stale} dex={dex}
                 onPin={() => setReference(outcome)} onClear={() => setReference(null)}
-                onSwap={() => { const r = reference!; if (outcome && !stale) setReference(outcome); setState({ conditions: r.conditions, team: r.team }); setOutcome(r); }}
+                onSwap={() => { const r = reference!; if (outcome && !stale) setReference(outcome); setState({ conditions: r.conditions, team: padTeam(r.team) }); setOutcome(r); }}
                 onRunReference={async () => {
                   const [run] = await pool.runTeams([reference!.team], conditions, outcome!.run.trials, { detail: true });
-                  setReference({ team: reference!.team, conditions, run, key: encodeState({ team: reference!.team, conditions }, game) });
+                  setReference({ team: reference!.team, conditions, run, key: encodeState({ team: padTeam(reference!.team), conditions }, game) });
                 }}
               />
             </div>

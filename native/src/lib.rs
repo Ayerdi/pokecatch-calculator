@@ -77,6 +77,7 @@ pub struct Rules {
     lock_max: f64,
     lock_cd: f64,
     max_rounds: f64,
+    step: f64, // lo que sube la furia con cada golpe: 6 entre los que llevas
     odds: [f64; 4],
     fade: [[f64; 4]; 3], // dormir, congelar, paralizar: cuántos valores y cuáles
 }
@@ -118,7 +119,7 @@ static mut INPUT: Input = Input {
     rules: Rules {
         power: 0.0, burst: 0.0, counter: 0.0, resist: 0.0, rage: 0.0, crit_chance: 0.0, crit_mult: 0.0, status_move: 0.0,
         full_para: 0.0, thaw: 0.0, self_hit: 0.0, para_block: 0.0, para_turns: 0.0, dot_ally: 0.0, dot_boss: 0.0,
-        lock_max: 0.0, lock_cd: 0.0, max_rounds: 0.0, odds: [0.0; 4], fade: [[0.0; 4]; 3],
+        lock_max: 0.0, lock_cd: 0.0, max_rounds: 0.0, step: 0.0, odds: [0.0; 4], fade: [[0.0; 4]; 3],
     },
     bodies: [Body { max: 0.0, spe: 0.0, self_hit: 0.0, tick: 0.0, immune: 0.0 }; 7],
     out: [TABLE0; 6],
@@ -160,7 +161,7 @@ struct Unit {
     lost: i32,
     cap: i32,
     sr: i32,
-    rage: i32,
+    rage: f64,
     lock: i32,
 }
 impl Unit {
@@ -329,10 +330,10 @@ fn rage(boss: &mut Unit, allies: &mut [Unit; 6], input: &Input, rng: &mut Rng, t
     let mut alive = [0usize; 6];
     let mut n = 0;
     for (i, a) in allies.iter().enumerate() { if a.hp > 0.0 { alive[n] = i; n += 1; } }
-    boss.rage = (boss.rage + 1).min(r.rage as i32);
+    boss.rage = (boss.rage + r.step).min(r.rage);
     if n == 0 { return; }
-    if boss.rage >= r.rage as i32 {
-        boss.rage = 0;
+    if boss.rage >= r.rage - 1e-9 {
+        boss.rage = 0.0;
         acts[BURST] += 1.0;
         for &i in &alive[..n] {
             let t = &input.back[i];

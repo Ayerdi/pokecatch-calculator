@@ -2,6 +2,12 @@
 
 Lo que cambia para quien usa la calculadora. La web enseña este mismo archivo en «Novedades».
 
+## 1.17 · 24 de diciembre de 2026
+
+- **Equipos de menos de seis:** ya puedes simular con uno, tres o cinco Pokémon. En el juego, si llevas menos, el jefe se enfurece antes, y eso está contado. Comprobado con 11.829 combates jugados con el código del juego: 27,0 % de victorias allí y 26,7 % aquí.
+- **El más rápido deja en casa a quien sobra:** al buscar tu equipo más rápido prueba también a ir con menos. Si sin alguien ganas lo mismo y no tardas más, sale sin él. No esperes milagros: en los equipos recomendados el ahorro es de 6 segundos como mucho.
+- **Añadir a uno:** con huecos libres, «Recomiéndame un cambio» también te dice a quién meter sin quitar a nadie.
+
 ## 1.16 · 24 de diciembre de 2026
 
 - **Porcentajes más fieles al juego:** había varias reglas mal copiadas y en algunos equipos la cifra se iba más de 10 puntos. Ahora, en 7.856 combates jugados con el código del juego, salen un 48,7 % de victorias allí y un 48,5 % aquí. Los equipos recomendados siguen ganando lo mismo.

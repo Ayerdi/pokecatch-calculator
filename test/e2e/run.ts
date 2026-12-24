@@ -171,7 +171,7 @@ async function pick() {
 
 async function editing() {
   const page = await open('#/?jefe=717&equipo=0,0,0,0,0,0', { viewport: { width: 1360, height: 900 }, colorScheme: 'dark' });
-  assert.ok(await page.getByText('Faltan 6 Pokémon.').isVisible());
+  assert.ok(await page.getByText('Pon al menos un Pokémon.').isVisible());
   assert.ok(await page.getByRole('button', { name: 'Simular 10.000' }).isDisabled());
   for (const name of ['kyurem blanco', 'magnezone', 'rampardos', 'muk', 'mega ampharos', '618']) {
     await page.getByRole('button', { name: 'Añadir Pokémon' }).first().click();
@@ -255,14 +255,21 @@ async function nature() {
   await page.locator('.team').scrollIntoViewIfNeeded();
   await shot(page, 'tarjetas-naturaleza', false);
 
+  // Con uno menos sigue habiendo cifras.
   await page.getByRole('button', { name: `Quitar ${dexName(226)}` }).click();
+  await page.getByRole('button', { name: `¿Cuál le va mejor a ${dexName(272)}?` }).click();
+  await page.locator('.nature-advice .nature-option b').first().waitFor({ timeout: 90_000 });
+  await page.getByRole('button', { name: 'Cerrar' }).click();
+  // Dos legendarios no pueden pelear juntos: ahí solo cabe una orientativa.
+  await page.goto(`${URL_}#/?jefe=73831&equipo=382,483,272,279,131,70801`);
+  await page.getByText('Solo cabe un legendario').waitFor();
   await page.getByRole('button', { name: `¿Cuál le va mejor a ${dexName(272)}?` }).click();
   assert.match(await page.locator('.nature-advice').innerText(), /orientativa/);
   assert.equal(await page.locator('.nature-advice').getByRole('button', { name: 'Poner' }).count(), 2);
   await page.locator('.nature-advice').getByRole('button', { name: 'Poner' }).first().click();
   await shot(page, 'naturaleza-orientativa', false);
   assert.match(await page.locator('.nature-advice').innerText(), /Puesta/);
-  step('con el equipo incompleto, una orientativa');
+  step('con cinco se mide la naturaleza, y con un equipo ilegal sale una orientativa');
 
   const phone = await open(UNTUNED, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await settled(phone);
@@ -665,10 +672,38 @@ async function pc() {
   await ctx.close();
 }
 
+/** Equipos de menos de seis: se simulan, se les puede añadir a alguien y la tarjeta sale entera. */
+async function fewer() {
+  const page = await open('#/?jefe=73831&equipo=382,0,272,279,0,70801', { viewport: { width: 1360, height: 900 } });
+  await settled(page);
+  const before = await rateOf(page);
+  assert.match(await page.locator('.team').innerText(), /Van 4 Pokémon.*la furia 1,5 en lugar de 1/);
+  assert.equal(await page.locator('.slot-empty').count(), 2);
+  await shot(page, 'cuatro', true);
+  await page.getByRole('button', { name: /tarjeta/i }).first().click();
+  await page.locator('dialog img, dialog canvas').first().waitFor();
+  await shot(page, 'cuatro-tarjeta', false);
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Sustituir a').selectOption({ label: 'Nadie: añadir uno' });
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await page.locator('.swap-list li').first().waitFor({ timeout: 120_000 });
+  assert.match(await page.locator('.advice-title').innerText(), /^Añade a /);
+  const promised = await page.locator('.swap-list li').first().locator('.swap-rate b').innerText();
+  await page.locator('.swap-list').getByRole('button').first().click();
+  await settled(page);
+  assert.equal(await page.locator('.slot-empty').count(), 1);
+  assert.equal(await page.locator('.big-rate').innerText(), promised);
+  assert.ok(await rateOf(page) > before);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await noOverflow(page, 'cinco');
+  step(`de cuatro (${before} %) a cinco (${promised}), la cifra prometida`);
+  await page.context().close();
+}
+
 let failed = false;
 try {
   // ONLY=natures,mobile corre solo esos recorridos.
-  const all = { desktop, pick, editing, library, nature, natures, advice, published, fallback, version, subs, pc, mobile };
+  const all = { desktop, pick, editing, library, nature, natures, advice, published, fallback, version, subs, fewer, pc, mobile };
   const only = process.env.ONLY?.split(',');
   await Promise.all(Object.entries(all).filter(([name]) => !only || only.includes(name)).map(([, run]) => run()));
   assert.deepEqual(problems, [], 'consola con avisos o errores');

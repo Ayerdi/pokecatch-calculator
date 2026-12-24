@@ -37,6 +37,7 @@ function entry(f: Found, bossId: number, old?: Pick<BestTeam, 'team' | 'natures'
     search: { ...validation, candidates: f.candidates, battles: f.battles, starts: f.starts.filter(s => s.from !== 'repaso').length },
   };
   const issues = teamIssues(bestTeamMembers({ bossId, measured: null, ...team }), bossId, dex);
+  if (f.team.length !== 6) issues.push('No son seis.');
   if (issues.length) throw new Error(`${bossId}: ${issues.join(' ')}`);
   return { ...team, measured: old && same(old, team) ? old.measured : null };
 }

@@ -17,7 +17,9 @@ const CHAMPION = [382, 226, 272, 279, 131, 70801];
 
 test('legalidad del equipo', () => {
   assert.deepEqual(teamIssues(team(...CHAMPION), 73831, dex), []);
-  assert.match(teamIssues([...team(382), null, null, null, null, null], 73831, dex)[0], /Faltan 5/);
+  // Con menos de seis se puede entrar. Sin nadie, no.
+  assert.deepEqual(teamIssues([null, ...team(382), null, null, null, null], 73831, dex), []);
+  assert.match(teamIssues([null, null, null, null, null, null], 73831, dex)[0], /al menos un/);
   assert.match(teamIssues(team(382, 226, 272, 279, 80, 70801), 73831, dex)[0], /misma especie/);
   assert.match(teamIssues(team(94, 226, 272, 279, 72821, 70801), 73831, dex)[0], /una Mega/);
   assert.match(teamIssues(team(382, 226, 272, 483, 131, 70801), 73831, dex)[0], /un legendario/);
@@ -34,6 +36,10 @@ test('un hueco solo admite sustitutos legales', () => {
   const swaps = legalSwaps(t, 73831, dex, { slots: [1], allowMega: true, allowLegend: true, bonus: 0.1 });
   assert.ok(swaps.length > 200);
   for (const s of swaps) assert.deepEqual(teamIssues(s.team, 73831, dex), []);
+  // Si queda un hueco libre, también se puede añadir a alguien sin quitar a nadie.
+  const four = team(...CHAMPION.slice(0, 4));
+  const added = legalSwaps(four, 73831, dex, { slots: [4], allowMega: true, allowLegend: true, bonus: 0.1 });
+  assert.ok(added.length > 100 && added.every(s => s.team.length === 5 && !teamIssues(s.team, 73831, dex).length));
 });
 
 test('el enlace conserva el estado completo', () => {

@@ -1,6 +1,6 @@
 # Calculadora PokéCatch
 
-Monta un equipo de seis, elige jefe y mira cuántas veces gana. Simula el combate entero miles de veces en tu navegador, sin cuentas ni servidor.
+Monta un equipo de hasta seis, elige jefe y mira cuántas veces gana. Simula el combate entero miles de veces en tu navegador, sin cuentas ni servidor.
 
 **https://ayerdi.github.io/pokecatch-calculator/**
 
@@ -29,11 +29,13 @@ Contra Groudon primal, de día y con sol:
 | Kyogre sin shiny, Slowbro, Mantine, Ludicolo, Jellicent, Walrein | 6,07 % (3.000 con el código del juego) | 6,10 % |
 | Kyogre, Mantine, Ludicolo, Pelipper, Lapras, Mega Slowbro | 90,40 % (300.000 en el Lab) | 90,30 % |
 
-Con 27 equipos más contra 17 jefes, el código del juego ganó el 48,7 % de 7.856 combates y este motor da el 48,5 %. Ninguno se desvía más de lo que permite el azar. 15 de esos equipos están en `test/fixtures/juego.json`, y `test/rules.test.ts` repite la comparación en cada cambio.
+Con 27 equipos más contra 17 jefes, el código del juego ganó el 48,7 % de 7.856 combates y este motor da el 48,5 %. Ninguno se desvía más de lo que permite el azar. Quince de esos equipos están en `test/fixtures/juego.json`, y `test/rules.test.ts` repite la comparación en cada cambio.
+
+Con menos de seis se probaron ocho equipos de tres, cuatro y cinco: 27,0 % en 11.829 combates con el código del juego y 26,7 % aquí. También están en ese archivo.
 
 ### Dos motores, el mismo combate
 
-Las reglas están en `src/engine/`, en JavaScript. Los combates de seis se juegan con `native/src/lib.rs`, una copia en Rust compilada a WebAssembly (15 KB) que va unas 30 veces más rápida: unos 37.000 combates por segundo y núcleo frente a 1.200. `src/core/kernel.ts` le prepara las tablas de daño con las reglas de JavaScript, así que tipos, naturalezas o Shinydex no están escritos dos veces.
+Las reglas están en `src/engine/`, en JavaScript. Los combates se juegan con `native/src/lib.rs`, una copia en Rust compilada a WebAssembly (15 KB) que va unas 30 veces más rápida: unos 37.000 combates por segundo y núcleo frente a 1.200. `src/core/kernel.ts` le prepara las tablas de daño con las reglas de JavaScript, así que tipos, naturalezas o Shinydex no están escritos dos veces.
 
 `test/kernel.test.ts` juega miles de combates al azar contra los 63 jefes con los dos y exige que coincidan en todo: victorias, rondas, daño y reparto por Pokémon. Con `SEED=… TEAMS=…` se amplía. Si el navegador no puede con WebAssembly, la web usa el de JavaScript.
 
@@ -82,11 +84,10 @@ El juego guarda la partida en el `localStorage` de su web, así que ninguna otra
 
 `src/core/save.ts` lee los dos formatos, normal y comprimido, y guarda solo especie, nivel, brillo, rango, naturaleza y vetos, más el Shinydex por región. Una naturaleza a medio entrenar se respeta tal cual (`levels`). `test/save.test.ts` lo compara con lo que devuelve el código del juego para una partida inventada: Shinydex por región y estadísticas de cada Pokémon.
 
-`src/core/my-team.ts` busca el mejor equipo con ellos, unos 2 millones de combates con 700 Pokémon. Si gana menos del 99 %, `searchUpgrades` dice a quién subir a nivel 100 y rango 5 y con qué naturaleza, de uno en uno y en orden, y a cuánto llega con cada subida. Con `aim: 'fast'` busca el que menos tiempo cuesta por victoria: `pace` son las victorias por milisegundo del equipo actual, y se acepta el cambio que en el mismo tiempo gana más de lo que daría ese ritmo. Al acabar, `firm` cambia a los flojos (menos del 75 % de la fuerza típica del equipo) por alguien decente si el equipo tarda como mucho un 4 % más: contra jefes fáciles, un Pokémon que cae pronto ahorra acciones, pero menos de lo que se equivoca el tiempo.
+`src/core/my-team.ts` busca el mejor equipo con ellos, unos 2 millones de combates con 700 Pokémon. Si gana menos del 99 %, `searchUpgrades` dice a quién subir a nivel 100 y rango 5 y con qué naturaleza, de uno en uno y en orden, y a cuánto llega con cada subida. Con `aim: 'fast'` busca el que menos tiempo cuesta por victoria: `pace` son las victorias por milisegundo del equipo actual, y se acepta el cambio que en el mismo tiempo gana más de lo que daría ese ritmo. Al acabar, `trim` deja en casa a quien sobra (sin él no se tarda más ni se pierde medio punto) y `firm` cambia a los flojos (menos del 75 % de la fuerza típica del equipo) por alguien decente si el equipo tarda como mucho un 4 % más: contra jefes fáciles, un Pokémon que cae pronto ahorra acciones, pero menos de lo que se equivoca el tiempo.
 
 ### Límites
 
-- Hace falta el equipo completo. Con menos de seis, el juego cambia el ritmo de la furia y eso no está modelado.
 - Sin importar la partida, el Shinydex lo pones tú.
 - El intervalo cubre el azar, no un posible fallo o cambio en las reglas.
 - El juego distingue mañana, día y noche. Mañana y día pelean igual.

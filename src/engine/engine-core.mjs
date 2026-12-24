@@ -579,8 +579,9 @@ function bossRage(boss, allies, opts = {}) {
   }
   const lz = C.legendZone || {};
   const alive = allies.filter(a => a.hp > 0);
-  boss.rage = Math.min(boss.rageMax, (boss.rage || 0) + 1);
-  const full = boss.rage >= boss.rageMax;
+  // Bundle `Co` (`RAGE_TEAM`): smaller teams fill the counter faster, by team size at the start.
+  boss.rage = Math.min(boss.rageMax, (boss.rage || 0) + 6 / Math.min(6, allies.length || 6));
+  const full = boss.rage >= boss.rageMax - 1e-9;
   out.push({ type: 'rage', side: 'enemy', id: boss.id, rage: boss.rage, max: boss.rageMax, full });
   if (!alive.length) {
     if (opts.events) opts.events.push(...out);

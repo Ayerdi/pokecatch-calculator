@@ -132,7 +132,10 @@ test('el mejor equipo con los tuyos es legal, usa tus copias y encuentra el que 
   const got = fightTime(quick.run, 3)!.perWin;
   assert.ok(got < least * 1.05, `${got} frente a ${least}`);
   assert.ok(got <= fightTime(best.run, 3)!.perWin);
-  assert.deepEqual((await searchMyTeam({ fighters: own.fighters.slice(0, 4), seeds: [], bossId: c.bossId, dex, run, budget })).teams, []);
+  // Con cuatro, van los cuatro. Sin nadie, no hay equipo.
+  const { teams: [few] } = await searchMyTeam({ fighters: own.fighters.slice(0, 4), seeds: [], bossId: c.bossId, dex, run, budget });
+  assert.ok(few.team.length >= 1 && few.team.length <= 4 && !teamIssues(few.team, c.bossId, dex).length);
+  assert.deepEqual((await searchMyTeam({ fighters: [], seeds: [], bossId: c.bossId, dex, run, budget })).teams, []);
 });
 
 test('a quién subir: cada paso sube a uno de los tuyos y gana más', async () => {
@@ -169,18 +172,33 @@ test('el botón de marcadores solo habla con la calculadora', () => {
 });
 
 test('el más rápido no lleva a un flojo si uno decente tarda casi lo mismo', async () => {
-  // Contra Lugia sobra un hueco, y un Grimer sin subir que cae pronto ahorra un par de segundos.
-  const at: Conditions = { ...c, bossId: 249, stage: 3 };
+  // Contra Regirock en etapa III, uno sin subir que cae pronto ahorra una décima de segundo.
+  const at: Conditions = { ...c, bossId: 377, stage: 3 };
   const sim = createSimulator(game, kernelModule());
   const run = async (teams: Member[][], n: number, from: number) => teams.map(t => sim.run(t, at, from, n, false));
-  const good = bestTeamMembers(best.find(t => t.bossId === 249)!);
+  const good = bestTeamMembers(best.find(t => t.bossId === 377)!).slice(0, 5);
   const others = [143, 376, 445].map(id => newMember(id)).filter(m => !good.some(x => x.id === m.id));
-  const own = ownedBox({ members: [...good, ...others, { ...newMember(88), shiny: false, rank: 0 }] }, game, dex);
+  const weak = [88, 132, 92, 32].map(id => ({ ...newMember(id), shiny: false, rank: 0 }));
+  const own = ownedBox({ members: [...good, ...others, ...weak] }, game, dex);
   const budget = { ...MY_TEAM_BUDGET, starts: 1, doubles: 200, fresh: 200, blocks: 10, block: 300 };
-  const search = (power?: (m: Member) => number) => searchMyTeam({ fighters: own.fighters, power, seeds: [good], aim: 'fast', bossId: 249, dex, run, budget });
+  const search = (power?: (m: Member) => number) => searchMyTeam({ fighters: own.fighters, power, seeds: [good], aim: 'fast', bossId: 377, dex, run, budget });
   const [{ teams: [raw] }, { teams: [firm] }] = [await search(), await search(own.power)];
-  const grimer = (t: Member[]) => t.some(m => m.id === 88);
-  assert.ok(grimer(raw.team), 'sin la regla sale Grimer');
-  assert.ok(!grimer(firm.team));
+  assert.ok(raw.team.some(m => !m.rank), 'sin la regla sale uno sin subir');
+  assert.ok(firm.team.every(m => m.rank));
   assert.ok(fightTime(firm.run, 3)!.perWin < 1.04 * fightTime(raw.run, 3)!.perWin);
+});
+
+test('el más rápido deja en casa a quien sobra', async () => {
+  // Contra Volcanion en etapa II con cuatro se gana igual y antes.
+  const at: Conditions = { ...c, bossId: 721, stage: 2 };
+  const sim = createSimulator(game, kernelModule());
+  const run = async (teams: Member[][], n: number, from: number) => teams.map(t => sim.run(t, at, from, n, false));
+  const six = bestTeamMembers(best.find(t => t.bossId === 721)!);
+  const budget = { ...MY_TEAM_BUDGET, starts: 1, doubles: 200, fresh: 200, blocks: 10, block: 300 };
+  const own = ownedBox({ members: six }, game, dex);
+  const { teams: [quick] } = await searchMyTeam({ fighters: own.fighters, power: own.power, seeds: [six], aim: 'fast', bossId: 721, dex, run, budget });
+  const [full] = await run([six], 10_000, 0);
+  assert.ok(quick.team.length < 6);
+  assert.ok(quick.run.wins > full.wins - 50);
+  assert.ok(fightTime(quick.run, 3)!.perWin <= fightTime(full, 3)!.perWin);
 });

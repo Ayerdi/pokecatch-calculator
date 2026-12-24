@@ -27,7 +27,7 @@ const sources = ENGINE.map(name => [name, fs.readFileSync(path.join(engineDir, `
 // un motor sin ellas da cifras falsas. test/rules.test.ts comprueba que además funcionan.
 const RULES: Record<string, string> = {
   'acertar tras un fallo': 'missPity', 'Forcejeo': "'struggle'", 'Ditto': 'mimic(', 'el Fuego descongela': "M.type === 'fire'",
-  'el clima al elegir el estallido': 'bestMoveAgainstAll(boss, alive, ctx)', 'la furia después del veneno': 'enraged',
+  'el clima al elegir el estallido': 'bestMoveAgainstAll(boss, alive, ctx)', 'la furia después del veneno': 'enraged', 'la furia con menos de seis': '6 / Math.min(6, allies.length',
 };
 const missing = Object.keys(RULES).filter(rule => !sources[0][1].includes(RULES[rule]));
 if (missing.length) throw new Error(`Al motor de origen le falta: ${missing.join(', ')}. No se ha tocado nada. Con --keep-engine se importan solo los datos.`);

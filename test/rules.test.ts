@@ -74,6 +74,17 @@ test('Ditto ataca como el rival y aguanta como Ditto', () => {
   }
 });
 
+test('con menos de seis, el jefe se enfurece antes', () => {
+  // Lo que cuenta es con cuántos se entra, no cuántos quedan en pie.
+  const hit = (n: number, fallen = 0) => {
+    const boss = foe();
+    E.bossRage(boss, Array.from({ length: n }, (_, i) => Object.assign(E.unit(SNORLAX), i < fallen ? { hp: 0 } : {})), { rng: E.mulberry32(1) });
+    return boss.rage;
+  };
+  assert.deepEqual([6, 5, 4, 3, 2, 1].map(n => hit(n)), [1, 1.2, 1.5, 2, 3, 6]);
+  assert.equal(hit(6, 4), 1);
+});
+
 test('Deoxys sale con una forma cada semana', () => {
   const forms = game.bosses.filter(b => b.weekly);
   assert.deepEqual(forms.map(b => b.id), [386, 38601, 38602, 38603]);
