@@ -12,6 +12,8 @@ export interface Owned {
   /** Tu copia que más daría a tope. */
   promise: (s: Species) => Member | undefined;
   exact: (id: number) => Member | undefined;
+  /** Tus copias de esa forma: la más fuerte y, si es otra, la que conviene subir. */
+  copies: (id: number) => Member[];
   find: (s: Species) => Member | undefined;
 }
 export function ownedBox({ members, raise = [] }: { members: Member[]; raise?: Member[] }, game: Game, dex: Dex): Owned {
@@ -25,6 +27,6 @@ export function ownedBox({ members, raise = [] }: { members: Member[]; raise?: M
   const later = new Map(raise.map(m => [m.id, m]));
   const find = (s: Species) => exact.get(s.id) ?? byLook.get(looks(s));
   return {
-    fighters: [...byLook.values()], raisable: [...byLook.values(), ...raise], exact: id => exact.get(id), find, promise: s => { const m = find(s); return m && (later.get(m.id) ?? m); },
+    fighters: [...byLook.values()], raisable: [...byLook.values(), ...raise], exact: id => exact.get(id), copies: id => [exact.get(id), later.get(id)].filter(m => !!m), find, promise: s => { const m = find(s); return m && (later.get(m.id) ?? m); },
   };
 }

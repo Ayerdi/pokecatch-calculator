@@ -364,7 +364,9 @@ function App({ game, meta, best, dex }: Data) {
         <MonPicker game={game} dex={dex} team={team} slot={dialog.pick} bossId={boss.id} own={own} onClose={() => setDialog(null)}
           onPick={(s, mine) => {
             const old = team[dialog.pick];
-            setMember(dialog.pick, mine ?? (old?.id === s.id ? old : newMember(s.id, old?.bonus ?? team.find(m => m?.shiny)?.bonus)));
+            // Si tienes uno, el de referencia lleva tu Shinydex de su región.
+            const yours = own?.exact(s.id);
+            setMember(dialog.pick, mine ?? (yours ? newMember(s.id, yours.bonus) : old?.id === s.id ? old : newMember(s.id, old?.bonus ?? team.find(m => m?.shiny)?.bonus)));
             setDialog(null);
           }} />
       )}

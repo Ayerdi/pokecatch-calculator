@@ -497,8 +497,25 @@ async function pc() {
   await calc.waitForFunction(() => document.querySelectorAll('.mon-row').length === 2);
   await shot(calc, 'selector-mios', false);
   await calc.locator('.mon-row', { hasText: 'Nv. 72' }).waitFor();
+  // Ludicolo: el tuyo a rango 4 sin shiny, el shiny por subir y el de referencia, a tope.
   await calc.keyboard.press('Escape');
-  step('en el selector salen primero los tuyos');
+  await calc.getByRole('button', { name: 'Cambiar Ludicolo' }).click();
+  await calc.getByLabel('Buscar Pokémon').fill('ludicolo');
+  await calc.waitForFunction(() => document.querySelectorAll('.mon-row').length === 3);
+  await shot(calc, 'selector-copias', false);
+  const card = calc.locator('.slot', { hasText: 'Ludicolo' });
+  const pick = async (text: string) => { await calc.locator('.mon-row', { hasText: text }).click(); return [await card.innerText(), await card.locator('.shiny').getAttribute('aria-pressed')]; };
+  const again = async () => { await calc.getByRole('button', { name: 'Cambiar Ludicolo' }).click(); await calc.getByLabel('Buscar Pokémon').fill('ludicolo'); };
+  const [weak, weakShiny] = await pick('4 ★');
+  assert.ok(/4 ★/.test(weak!) && weakShiny === 'false');
+  await again();
+  const [later, laterShiny] = await pick('Nv. 82');
+  assert.ok(/Nv. 82/.test(later!) && laterShiny === 'true');
+  await again();
+  const [full, fullShiny] = await pick('nv. 100, 5 ★');
+  assert.ok(/Nv. 100 · 5 ★/.test(full!) && fullShiny === 'true');
+  assert.equal(await card.getByLabel('Shinydex de Ludicolo').inputValue(), '16');
+  step('en el selector salen primero los tuyos, y también el shiny a tope');
 
   // Desde la página de importar: elegir jefe y que la búsqueda arranque sola.
   await calc.goto(`${URL_}#/pc`);

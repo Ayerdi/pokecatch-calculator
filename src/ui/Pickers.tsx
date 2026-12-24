@@ -72,7 +72,11 @@ export function MonPicker({ game, dex, team, slot, bossId, own, onPick, onClose 
     const power = ({ s, mine }: { s: Species; mine?: Member }) => (mine ? s.bst * strength(mine, game) : 0);
     return game.species
       .filter(s => (!type || s.types.includes(type)) && matches(s, w, game))
-      .map(s => ({ s, block: slotBlock(s, slot, team, bossId, dex), mine: own?.exact(s.id) }))
+      // Tener uno no quita poder probarlo a tope: salen tus copias y también el de referencia.
+      .flatMap((s): { s: Species; block: string | null; mine?: Member }[] => {
+        const block = slotBlock(s, slot, team, bossId, dex);
+        return [...(own?.copies(s.id) ?? []).map(mine => ({ s, block, mine })), { s, block }];
+      })
       .filter(({ s, mine }) => kind === 'all' || (kind === 'mine' ? !!mine : kind === 'mega' ? s.mega : kind === 'legend' ? s.legendary || s.mythical : !s.mega && !s.legendary && !s.mythical))
       .sort((a, b) => Number(!!a.block) - Number(!!b.block) || power(b) - power(a) || b.s.bst - a.s.bst || a.s.id - b.s.id);
   }, [game, query, type, kind, slot, team, bossId, dex, own]);
@@ -100,10 +104,10 @@ export function MonPicker({ game, dex, team, slot, bossId, own, onPick, onClose 
         {!found.length && <p className="empty">No hay ninguno con esos filtros.</p>}
         <ul className="mon-list">
           {found.slice(0, limit).map(({ s, block, mine }) => (
-            <li key={s.id}>
+            <li key={`${s.id}${mine ? `${mine.shiny}${mine.rank}` : ''}`}>
               <button type="button" className="mon-row" disabled={!!block} onClick={() => onPick(s, mine)}>
                 <Art species={s} shiny={mine ? mine.shiny : true} small />
-                <span className="mon-row-name"><b>{s.name}</b><small>{mine ? <><strong>Tuyo</strong> · <Copy m={mine} /></> : `n.º ${s.num}`}</small></span>
+                <span className="mon-row-name"><b>{s.name}</b><small>{mine ? <><strong>Tuyo</strong> · <Copy m={mine} /></> : `n.º ${s.num}${own ? ' · ✦ shiny, nv. 100, 5 ★' : ''}`}</small></span>
                 {block ? <small className="mon-row-block">{block}</small> : <Types species={s} game={game} />}
                 <span className="mon-row-bst"><b>{s.bst}</b><small>base</small></span>
               </button>

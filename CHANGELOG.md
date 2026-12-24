@@ -2,6 +2,10 @@
 
 Lo que cambia para quien usa la calculadora. La web enseña este mismo archivo en «Novedades».
 
+## 1.15 · 24 de diciembre de 2026
+
+- **Elegir el shiny aunque tengas el normal:** con la partida importada, el selector solo te dejaba poner tu copia. Si tenías a Mega Slowbro sin shiny y sin subir, no podías probarlo shiny a tope. Ahora salen tus copias y, aparte, el shiny a nivel 100 y rango 5.
+
 ## 1.14 · 24 de diciembre de 2026
 
 - **La mejor naturaleza de cada Pokémon:** al pulsar «Ajustar» se prueban las 20 contra el jefe que tienes delante, con tu equipo. Ves cuánto ganas con las mejores y pones la que quieras con un clic. Si un Pokémon va con naturaleza neutra, su tarjeta te lleva directo.
