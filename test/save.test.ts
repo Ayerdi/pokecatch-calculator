@@ -12,7 +12,7 @@ import { bestTeamMembers, decodeState, encodeState, newMember } from '../src/cor
 import { createSimulator, tasteOf } from '../src/core/simulator.ts';
 import { legalSwaps } from '../src/core/swaps.ts';
 import { teamIssues } from '../src/core/legality.ts';
-import type { BestTeam, Conditions, Game, Member } from '../src/core/types.ts';
+import type { BoostStat, BestTeam, Conditions, Game, Member } from '../src/core/types.ts';
 import { createStats } from '../src/engine/stats.mjs';
 
 const read = (f: string) => JSON.parse(fs.readFileSync(new URL(f, import.meta.url), 'utf8'));
@@ -176,7 +176,8 @@ test('el más rápido no lleva a un flojo si uno decente tarda casi lo mismo', a
   const at: Conditions = { ...c, bossId: 377, stage: 3 };
   const sim = createSimulator(game, kernelModule());
   const run = async (teams: Member[][], n: number, from: number) => teams.map(t => sim.run(t, at, from, n, false));
-  const good = bestTeamMembers(best.find(t => t.bossId === 377)!).slice(0, 5);
+  // Equipo fijo: si saliera de los publicados, cada búsqueda cambiaría el caso.
+  const good = ([[448, 'spa', 'atk'], [73821, 'spa', 'atk'], [103, 'spa', 'atk'], [465, 'spa', 'atk'], [45, 'spa', 'atk']] as [number, BoostStat, BoostStat][]).map(([id, up, down]): Member => ({ ...newMember(id), nature: { up, down } }));
   const others = [143, 376, 445].map(id => newMember(id)).filter(m => !good.some(x => x.id === m.id));
   const weak = [88, 132, 92, 32].map(id => ({ ...newMember(id), shiny: false, rank: 0 }));
   const own = ownedBox({ members: [...good, ...others, ...weak] }, game, dex);

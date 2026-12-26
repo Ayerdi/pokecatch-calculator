@@ -141,8 +141,8 @@ export function MyTeamSearch({ request, onRequestDone, goal, onGoal, sim, own, r
   const gems = (list: Member[]) => list.reduce((a, m) => a + gemsToMax(m), 0);
   const ideal = recommended && (fast ? fastOf(recommended) : recommended).measured;
   const idealTime = ideal && teamTime(ideal, 3);
-  // La cifra publicada es de Élite VI, de día y con el clima de la zona.
-  const usual = conditions.stage === 6 && conditions.weather === 'zone' && conditions.phase !== 'night';
+  // La cifra publicada es de Élite VI, con el clima y la hora de la zona.
+  const usual = conditions.stage === 6 && conditions.weather === 'zone';
   return (
     <section className="panel" aria-labelledby="mine-title" ref={section}>
       <div className="section-head"><h2 id="mine-title">El mejor equipo con los tuyos</h2></div>

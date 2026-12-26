@@ -5,7 +5,7 @@
 
 const MOVES: usize = 34;
 const STS: usize = 12;
-const KOS: usize = 16;
+const KOS: usize = 32;
 const BITS: usize = 4096;
 
 // Estados: 0 ninguno, 1 quemado, 2 envenenado, 3 paralizado, 4 dormido, 5 congelado, 6 confuso, 7 triataque.

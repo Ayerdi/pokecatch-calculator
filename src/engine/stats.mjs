@@ -56,7 +56,9 @@ export function createStats(GAME) {
   // only read when finite. We never infer Shinydex progress from the roster.
   function shinyBonusOf(mon = {}) {
     if (!mon.shiny) return 0;
-    return Number.isFinite(mon.shinyBonus) ? mon.shinyBonus : (C.shinyStatBonus || 0);
+    if (Number.isFinite(mon.shinyBonus)) return mon.shinyBonus;
+    if (Number.isFinite(mon.sb) && mon.sb >= 0) return mon.sb / 100;
+    return C.shinyStatBonus || 0;
   }
 
   function statMultiplier(mon = {}) {

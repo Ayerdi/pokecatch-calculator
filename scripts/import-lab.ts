@@ -26,8 +26,8 @@ const sources = ENGINE.map(name => [name, fs.readFileSync(path.join(engineDir, `
 // Se comprueba antes de escribir. Reglas del juego que han faltado alguna vez, con el texto que las delata:
 // un motor sin ellas da cifras falsas. test/rules.test.ts comprueba que además funcionan.
 const RULES: Record<string, string> = {
-  'acertar tras un fallo': 'missPity', 'Forcejeo': "'struggle'", 'Ditto': 'mimic(', 'el Fuego descongela': "M.type === 'fire'",
-  'el clima al elegir el estallido': 'bestMoveAgainstAll(boss, alive, ctx)', 'la furia después del veneno': 'enraged', 'la furia con menos de seis': '6 / Math.min(6, allies.length',
+  'el daño propio de cada incursión': 'ctx.weatherDamage', 'acertar tras un fallo': 'missPity', 'Forcejeo': "'struggle'", 'Ditto': 'mimic(', 'el Fuego descongela': "M.type === 'fire'",
+  'el clima al elegir el estallido': 'bestMoveAgainstAll(boss, alive, ctx)', 'la furia después del veneno': 'enraged', 'la furia con menos de seis': 'lz.RAGE_TEAM && brought',
 };
 const missing = Object.keys(RULES).filter(rule => !sources[0][1].includes(RULES[rule]));
 if (missing.length) throw new Error(`Al motor de origen le falta: ${missing.join(', ')}. No se ha tocado nada. Con --keep-engine se importan solo los datos.`);
@@ -37,6 +37,7 @@ for (const [name, source] of sources) {
 }
 
 const game = read('data/game.json');
+if (game.megaRaid.some((raid: any) => !raid.weatherDamage)) throw new Error('Falta el daño por tipo de una incursión. Revisa la extracción del Lab.');
 const forms = read('data/pokemon-form-sprites.json').forms;
 const best = read('data/boss-best-teams.json');
 const audited = read('data/boss-best-teams-winrate.json');
@@ -88,7 +89,7 @@ const PLACE_ES: Record<string, string> = {
   Batisques: 'Ciudad Batik', 'Route 17': 'Ruta 17', 'Kyurem Negro': 'Cueva Cíclope', 'Kyurem Blanco': 'Cueva Cíclope',
 };
 const ZONE_KEYS = ['id', 'species', 'name', 'region', 'hp', 'power', 'eliteAdj', 'formAdj', 'eliteChroma',
-  'eliteChromaByForm', 'eliteOverride', 'eliteHp', 'eliteP', 'forms', 'burst', 'counter', 'weather'];
+  'eliteChromaByForm', 'eliteOverride', 'eliteHp', 'eliteP', 'forms', 'burst', 'counter', 'weather', 'weatherDamage', 'night', 'moon', 'when'];
 const placeOf = (entry: any, base: any): string =>
   entry.set === 'rotation' ? game.megaRaid.find((r: any) => r.id === entry.bossId).zone : base.name;
 const bosses = best.bosses.flatMap((entry: any) => {

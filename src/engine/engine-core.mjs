@@ -5,7 +5,7 @@ import {
   canApplyStatus, cappedMoveChance, cappedSecondaryChance, resolveTri,
   resistApplies, resistMultiplier,
 } from './status-rules.mjs';
-import { weatherDamageMult } from './weather-rules.mjs';
+import { weatherDamageMult, weatherKey } from './weather-rules.mjs';
 
 export function createEngine(GAME) {
 const C = GAME.config;
@@ -102,6 +102,9 @@ function profile(id, { level = 100, shiny = false, shinyBonus, rank = 0, statMul
 }
 // One battle unit. `zone` removes the global HP boost, as a legendary zone does.
 function unit(id, opts = {}) {
+  if (!Number.isFinite(opts.shinyBonus) && Number.isFinite(opts.sb) && opts.sb >= 0) {
+    opts = { ...opts, shinyBonus: opts.sb / 100 };
+  }
   const p = DEX.get(id);
   const pr = profile(id, opts);
   return {
@@ -136,8 +139,9 @@ function damageContext(opts) {
   if (!opts) return null;
   const weather = typeof opts.weather === 'string' && opts.weather ? opts.weather : null;
   const night = !!opts.night;
-  if (!weather && !night) return null;
-  return { weather, night, key: `${weather ?? ''}${night ? '|n' : ''}` };
+  const weatherDamage = opts.weatherDamage;
+  if (!weather && !night && !weatherDamage) return null;
+  return { weather, weatherDamage, night, key: weatherKey(opts) };
 }
 function contextOf(ctx) {
   if (!ctx) return null;
@@ -145,7 +149,7 @@ function contextOf(ctx) {
   return damageContext(ctx);
 }
 function contextMultiplier(ctx, type) {
-  return ctx ? weatherDamageMult(ctx.weather, type, ctx.night) : 1;
+  return ctx ? weatherDamageMult(ctx.weather, type, ctx.night, ctx.weatherDamage) : 1;
 }
 
 function critRoll(rng) { return rng() < C.critChance ? C.critMult : 1; }
@@ -580,7 +584,10 @@ function bossRage(boss, allies, opts = {}) {
   const lz = C.legendZone || {};
   const alive = allies.filter(a => a.hp > 0);
   // Bundle `Co` (`RAGE_TEAM`): smaller teams fill the counter faster, by team size at the start.
-  boss.rage = Math.min(boss.rageMax, (boss.rage || 0) + 6 / Math.min(6, allies.length || 6));
+  const teamSize = C.teamSize ?? 6;
+  const brought = opts.brought ?? allies.length;
+  const rageStep = lz.RAGE_TEAM && brought ? teamSize / Math.min(teamSize, brought) : 1;
+  boss.rage = Math.min(boss.rageMax, (boss.rage || 0) + rageStep);
   const full = boss.rage >= boss.rageMax - 1e-9;
   out.push({ type: 'rage', side: 'enemy', id: boss.id, rage: boss.rage, max: boss.rageMax, full });
   if (!alive.length) {
@@ -594,7 +601,7 @@ function bossRage(boss, allies, opts = {}) {
   // Bundle `ps` (`Lt` WeakSet): a miss by the boss is remembered too, and a
   // rage hit/attack can consume or set that same attacker-keyed pity.
   const missPity = opts.missPity ?? new WeakSet();
-  const hitOpts = { weather: opts.weather, night: opts.night, noSecondary: true, missPity };
+  const hitOpts = { weather: opts.weather, weatherDamage: opts.weatherDamage, night: opts.night, noSecondary: true, missPity };
   if (full) {
     boss.rage = 0;
     alive.forEach((target, index) => {
@@ -696,7 +703,7 @@ function battle(team, enemies, opts = {}) {
   const bossFight = kind === 'elite' || !!opts.boss;
   const ctx = damageContext(opts);
   const missPity = new WeakSet();
-  const hitOpts = { weather: opts.weather, night: opts.night, missPity };
+  const hitOpts = { weather: opts.weather, weatherDamage: opts.weatherDamage, night: opts.night, missPity };
   const allies = team.map(u => u);
   const foes = enemies.map(u => u);
   let rounds = 0;

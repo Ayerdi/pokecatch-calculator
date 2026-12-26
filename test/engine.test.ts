@@ -11,9 +11,9 @@ const groudon: Conditions = { bossId: 73831, stage: 6, phase: 'day', weather: 'z
 
 test('la ficha de Groudon primal coincide con la del juego', () => {
   const sheet = sim.bossSheet(groudon);
-  assert.equal(sheet.hp, 34678);
+  assert.equal(sheet.hp, 27742);
   assert.deepEqual(sheet.stats, { hp: 685, atk: 807, def: 719, spa: 674, spd: 409, spe: 409 });
-  assert.equal(sheet.power, 0.79);
+  assert.equal(sheet.power, 0.55);
   assert.equal(sheet.weather, 'sun');
 });
 
@@ -24,7 +24,7 @@ test('el desglose no cambia el resultado y sus sumas cuadran', () => {
   assert.equal(detail.wins, plain.wins);
   assert.equal(detail.rounds, plain.rounds);
   assert.equal(detail.lossBins.reduce((a, b) => a + b, 0), 300 - detail.wins);
-  const dealt = detail.members.reduce((a, m) => a + m.dealt, 0) / 34678 / 300;
+  const dealt = detail.members.reduce((a, m) => a + m.dealt, 0) / 27742 / 300;
   assert.ok(Math.abs(dealt - detail.damage / 300) < 0.01, `${dealt} frente a ${detail.damage / 300}`);
 });
 
@@ -58,5 +58,21 @@ test('noche, clima, naturaleza y vetos llegan al motor', () => {
   assert.ok(Math.abs(modest.atk / kyogre.atk - 0.8) < 0.01);
   const dark = [...team.slice(0, 5), newMember(94)];
   const gengar = (phase: 'day' | 'night') => sim.run(dark, { ...groudon, bossId: 150, phase }, 0, 100).members[5].dealt;
-  assert.ok(gengar('night') > gengar('day'));
+  assert.equal(gengar('night'), gengar('day'));
+  for (const bossId of [484, 644, 64801, 717, 488, 491, 492]) assert.ok(sim.bossSheet({ ...groudon, bossId }).night);
+  assert.equal(sim.bossSheet({ ...groudon, bossId: 150, phase: 'night' }).night, false);
+  for (const bossId of [71501, 71502]) assert.equal(sim.bossSheet({ ...groudon, bossId }).weather, 'psyche');
+});
+
+test('el daño por tipo de la incursión sustituye al clima común solo en modo zona', () => {
+  const wx = (bossId: number, weather = 'zone') => sim.bossSheet({ ...groudon, bossId, weather }).weatherDamage;
+  assert.deepEqual(wx(73831), { fire: 1.1, water: 0.5 });
+  assert.deepEqual(wx(73821), { water: 1.1, fire: 0.9, grass: 0.75 });
+  assert.equal(wx(73831, 'sun'), undefined);
+  assert.equal(wx(73831, 'none'), undefined);
+  assert.equal(wx(71501).flying, 0.75);
+  assert.equal(wx(71502).ghost, 0.75);
+  for (const id of [73801, 73811]) assert.equal(wx(id).ice, 0.75);
+  assert.equal(wx(73841).ice, 0.5);
+  assert.equal(wx(77191).steel, 0.5);
 });

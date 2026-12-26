@@ -1,3 +1,4 @@
+import { zoneNight, weatherKey } from '../engine/weather-rules.mjs';
 import { createEngine } from '../engine/engine-core.mjs';
 import { eliteBossProfile } from '../engine/elite-knobs.mjs';
 import { createKernel, type Fighter, type Kernel, type Scene } from './kernel.ts';
@@ -33,7 +34,8 @@ export function createSimulator(game: Game, module?: WebAssembly.Module) {
       opts: {
         kind: 'elite', slots: 6, enemyPower: power, eliteTier: rank,
         burstMove: boss.zone.burst, counterMove: boss.zone.counter,
-        weather, night: c.phase === 'night',
+        weather, night: zoneNight(boss.zone),
+        weatherDamage: c.weather === 'zone' ? boss.zone.weatherDamage : undefined,
       },
     };
   }
@@ -50,9 +52,9 @@ export function createSimulator(game: Game, module?: WebAssembly.Module) {
     const sc = scenario(c);
     const options = team.map(m => unitOptions(m, sc.rank));
     if (kernel && team.length) {
-      const { weather, night, burstMove, counterMove } = sc.opts;
-      const key = [c.bossId, c.stage, weather, night].join();
-      if (scene?.key !== key) scene = { key, boss: sc.make() as unknown as Fighter, power: sc.power, tier: sc.rank, weather, night, burst: burstMove, counter: counterMove };
+      const { weather, weatherDamage, night, burstMove, counterMove } = sc.opts;
+      const key = [c.bossId, c.stage, weatherKey(sc.opts)].join();
+      if (scene?.key !== key) scene = { key, boss: sc.make() as unknown as Fighter, power: sc.power, tier: sc.rank, weather, weatherDamage, night, burst: burstMove, counter: counterMove };
       return kernel.run(team.map((m, k) => E.unit(m.id, options[k]) as unknown as Fighter), scene, from, trials, detail);
     }
     const out = emptyRun(trials, detail ? team.length : 0);
@@ -93,7 +95,7 @@ export function createSimulator(game: Game, module?: WebAssembly.Module) {
   function bossSheet(c: Conditions) {
     const sc = scenario(c);
     const unit = sc.make();
-    return { hp: unit.max as number, stats: unit.st as Record<string, number>, power: sc.power, weather: sc.opts.weather as string | null };
+    return { hp: unit.max as number, stats: unit.st as Record<string, number>, power: sc.power, weather: sc.opts.weather as string | null, weatherDamage: sc.opts.weatherDamage, night: sc.opts.night };
   }
   function memberSheet(member: Member, c: Conditions) {
     const unit = E.unit(member.id, unitOptions(member, scenario(c).rank));
@@ -105,7 +107,7 @@ export function createSimulator(game: Game, module?: WebAssembly.Module) {
     const boss = sc.make();
     const unit = E.unit(id, { level: 100, rank: sc.rank, zone: true });
     const hitter = E.mimic(unit, boss);
-    const ctx = { weather: sc.opts.weather, night: sc.opts.night };
+    const ctx = { weather: sc.opts.weather, weatherDamage: sc.opts.weatherDamage, night: sc.opts.night };
     const top = (a: any, d: any, cat: string, extra: string[] = []) =>
       Math.max(0, ...[...a.moves, ...extra].filter(k => game.moves[k]?.cat === cat).map(k => E.expectedDamage(a, d, k, ctx) as number));
     const scripted = [sc.opts.burstMove, sc.opts.counterMove].filter(Boolean);

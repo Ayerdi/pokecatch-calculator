@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { zoneNight } from '../src/engine/weather-rules.mjs';
 import { createEngine } from '../src/engine/engine-core.mjs';
 import { eliteBossProfile } from '../src/engine/elite-knobs.mjs';
 import { kernelModule } from '../scripts/kernel-file.ts';
@@ -99,7 +100,7 @@ test('las acciones que cuenta para el tiempo son las del combate', () => {
       const units = team.map(m => E.unit(m.id, { level: 100, shiny: m.shiny, shinyBonus: m.bonus, rank: E.combatRank(5, { kind: 'elite', eliteTier: rank }), zone: true }));
       const r = E.battle(units, [foe], {
         kind: 'elite', slots: 6, enemyPower: power, eliteTier: rank, burstMove: boss.zone.burst, counterMove: boss.zone.counter,
-        weather: boss.zone.weather, night: false, trackDamage: true, events, rng: E.mulberry32(1 + i * 104729),
+        weather: boss.zone.weather, weatherDamage: boss.zone.weatherDamage, night: zoneNight(boss.zone), trackDamage: true, events, rng: E.mulberry32(1 + i * 104729),
       });
       seen.hits += r.damage.allies.reduce((a: number, u: any) => a + u.actions, 0);
       seen.foe += r.damage.foes[0].actions;

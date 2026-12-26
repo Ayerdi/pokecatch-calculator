@@ -73,7 +73,7 @@ async function desktop() {
   await page.getByRole('button', { name: 'Cargar Sin Mega y con Kyogre sin shiny' }).click();
   await settled(page);
   const base = await rateOf(page);
-  assert.ok(Math.abs(base - 6.05) < 1, `sin Mega ${base}`);
+  assert.ok(Math.abs(base - 1.16) < 0.06, `sin Mega ${base}`);
   step(`sin Mega con 10.000 tiradas: ${base} %`);
 
   await page.getByLabel('Sustituir a').selectOption({ label: 'Jellicent' });
@@ -409,6 +409,7 @@ async function version() {
     await read;
     await settled(page);
     assert.equal(await page.locator('.notice').count(), shown, build);
+    assert.equal(await page.getByText('Cifra sin comprobar').count(), shown, build);
     if (shown) { await noOverflow(page, 'aviso'); await shot(page, 'aviso', false); }
     await ctx.close();
   }
@@ -659,7 +660,8 @@ async function pc() {
   await row.getByRole('button', { name: 'Cargar el equipo contra Mega Latias' }).click();
   await settled(calc);
   assert.equal(await calc.locator('.big-rate').innerText(), quick);
-  assert.match(await calc.locator('.result').innerText(), /Contando los que pierdes/);
+  // El coste de las derrotas solo se explica por debajo del 95 %.
+  assert.equal(/Contando los que pierdes/.test(await calc.locator('.result').innerText()), Number(quick.replace(/[^\d,]/g, '').replace(',', '.')) < 95);
   step(`el más rápido contra Mega Latias: ${quick}`);
   await calc.goto(`${URL_}#/equipos`);
   await calc.getByRole('button', { name: 'Más seguro' }).click();

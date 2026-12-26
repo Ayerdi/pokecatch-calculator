@@ -7,3 +7,4 @@ dist/
 .search-fast/
 .search-short/
 native/target/
+.official/

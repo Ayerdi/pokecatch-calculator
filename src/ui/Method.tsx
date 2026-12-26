@@ -13,14 +13,11 @@ export function Method({ meta }: { meta: Meta }) {
       <p>El intervalo (IC95 de Wilson) dice cuánto puede bailar la cifra por azar. Con 1.000 combates son un par de puntos; con 10.000, menos de uno. Si dos equipos están más cerca que eso, usa la comparación, que es más precisa.</p>
       <p>El intervalo solo cubre el azar. Si el juego cambia una regla o el motor no la tiene bien copiada, la cifra se desvía igual.</p>
       <h2>Con qué se ha contrastado</h2>
-      <table className="plain">
-        <thead><tr><th scope="col">Contra Groudon primal</th><th scope="col">Referencia</th><th scope="col">Este motor</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">Kyogre sin shiny, Slowbro, Mantine, Ludicolo, Jellicent y Walrein</th><td>6,07 % en 3.000 combates con el código del juego</td><td>6,10 % en 100.000</td></tr>
-          <tr><th scope="row">Kyogre, Mantine, Ludicolo, Pelipper, Lapras y Mega Slowbro</th><td>90,40 % en 300.000 con el Lab</td><td>90,30 % en 100.000</td></tr>
-        </tbody>
-      </table>
-      <p>También se han jugado 7.856 combates con el código del juego y 27 equipos distintos, contra 17 jefes. Allí ganaron el 48,7 % y aquí el 48,5 %. Ningún equipo se desvía más de lo que permite el azar. Con equipos de tres, cuatro y cinco se jugaron otros 11.829: 27,0 % allí y 26,7 % aquí.</p>
+      <p>Con cada versión del juego, la calculadora pasa un examen contra el código público de PokéCatch. Primero se comparan las tablas: las formas, los movimientos, los estados y los {meta.counts.bosses} jefes en todas sus etapas tienen que ser iguales. Después se juegan combates con el juego de verdad y se comparan con los nuestros: dos equipos por jefe en Élite VI, elegidos para ganar más o menos la mitad, con 120 combates cada uno como mínimo. Se miran las victorias, la vida que le queda al jefe y lo que pega, recibe y cae cada Pokémon.</p>
+      <p>Si un jefe no cuadra, no se publica nada. Y si el juego trae una regla que no conocemos, el examen se para hasta que la revisemos. Un fallo grande se ve seguro. Uno de dos o tres puntos en un solo equipo puede escaparse.</p>
+      <p>Si el juego se actualiza después del examen, verás «Cifra sin comprobar» junto al porcentaje.</p>
+      <h2>Clima</h2>
+      <p>Muchas zonas tienen su clima fijo. En otras, al aire libre, cambia cada hora: Mew, Ho-Oh, Dialga, Zekrom y unas cuantas más. Lo normal es que esté despejado y así medimos los equipos. Si tienes lluvia, tormenta o sol, elígelo arriba, porque cambia el daño de Agua, Fuego y Eléctrico.</p>
       <p>El motor está escrito en JavaScript a partir de las reglas del juego. Para ir más rápido, los combates se juegan con una copia en Rust compilada a WebAssembly, unas 30 veces más rápida. Las dos dan el mismo resultado combate a combate: se comprueba en cada cambio con miles de peleas al azar contra los 75 jefes. Si tu navegador no puede con la rápida, usa la otra.</p>
       <h2>Naturalezas</h2>
       <p>Una naturaleza sube una estadística un 20 % y baja otra distinta un 20 %. Los PS no cambian. Hay 20, más la neutra. Entran en el combate desde el primer turno: cambian el daño, el aguante y quién pega antes.</p>
@@ -47,7 +44,7 @@ export function Method({ meta }: { meta: Meta }) {
         <li>Nivel 100 y rango 5 si no lo cambias ni usas los tuyos.</li>
         <li>El Shinydex lo pones tú o sale de tu partida. Es el porcentaje que te da el juego por shinies registrados en la región de cada Pokémon, de 0 a 20 %. Si no lo sabes, 10 % es un punto medio.</li>
         <li>Élite VI es la versión shiny del jefe de Élite V. En las incursiones Mega se usan los PS, el daño, el clima y la furia propios de cada una.</li>
-        <li>Mañana y día pelean igual. De noche, Fantasma y Siniestro pegan un 10 % más.</li>
+        <li>En las zonas nocturnas y las que dependen de la luna, Fantasma y Siniestro pegan un 10 % más a cualquier hora. El Campo Psíquico potencia un 10 % los ataques de tipo Psíquico.</li>
         <li>Deoxys cambia de forma cada lunes, y cada una es un combate distinto. Están las cuatro, y la web te marca la de esta semana.</li>
         <li>Ditto ataca como el jefe que tiene delante, con su rango, su naturaleza y su Shinydex. Los PS, la velocidad y las defensas siguen siendo los suyos.</li>
         <li>Cada zona tiene su clima fijo. Puedes poner otro para curiosear, pero en el juego no te va a salir.</li>

@@ -13,11 +13,13 @@ interface Exports {
 }
 /** Lo que hace falta de una unidad del motor en JS. */
 export interface Fighter { id: number; types: string[]; level: number; st: Record<string, number>; max: number; moves: string[]; pkey: string }
-export interface Scene { boss: Fighter; power: number; tier: number; weather: string | null; night: boolean; burst?: string; counter?: string; key: string }
+export interface Scene { boss: Fighter; power: number; tier: number; weather: string | null; weatherDamage?: Record<string, number>; night: boolean; burst?: string; counter?: string; key: string }
 type Move = Game['moves'][string];
 
-const MOVES = 34, STS = 12, KOS = 16, BITS = 4096, MOVE = 35;
-const AT = { sts: 3, koN: 15, koDamage: 24, koMove: 168, best: 312, counter: 321, burst: 330, group: 339, moves: 339 + 9 * MOVES };
+const MOVES = 34, STS = 12, KOS = 32, BITS = 4096, MOVE = 35;
+// Mismo orden que `Table` en `native/src/lib.rs`: nueve casillas por estado del que pega y del que recibe.
+const KO_MOVE = 24 + 9 * KOS, BEST = KO_MOVE + 9 * KOS;
+const AT = { sts: 3, koN: 15, koDamage: 24, koMove: KO_MOVE, best: BEST, counter: BEST + 9, burst: BEST + 18, group: BEST + 27, moves: BEST + 27 + 9 * MOVES };
 const TABLE = AT.moves + MOVES * MOVE;
 const RULES = 35, STEP = 18, BODY = 5;
 const STATUS = ['', 'burn', 'poison', 'paralysis', 'sleep', 'freeze', 'confusion', 'tri'];
@@ -49,7 +51,7 @@ export function createKernel(module: WebAssembly.Module, game: Game, E: any) {
     const typed = (k: string) => {
       const type = moveOf(k).type;
       const stab = typesOf.get(a.id)!.includes(type) ? 1.5 : 1;
-      const wx = weatherDamageMult(scene.weather, type, scene.night);
+      const wx = weatherDamageMult(scene.weather, type, scene.night, scene.weatherDamage);
       return wx === 1 ? stab : stab * wx;
     };
     const base = (P: number, atk: number, def: number) => (2 * a.level / 5 + 2) * P * atk / Math.max(1, def) / 50 + 2;
@@ -174,7 +176,7 @@ export function createKernel(module: WebAssembly.Module, game: Game, E: any) {
       current = [];
       current[6] = scene.key;
     }
-    memory[at + STEP] = 6 / units.length;
+    memory[at + STEP] = cfg.legendZone.RAGE_TEAM ? cfg.teamSize / units.length : 1;
     // Un hueco vacío es alguien sin vida: ni actúa ni lo elige nadie.
     for (let i = units.length; i < 6; i++) { memory.fill(0, at + RULES + i * BODY, at + RULES + (i + 1) * BODY); current[i] = ''; }
     units.forEach((u, i) => {

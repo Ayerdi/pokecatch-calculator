@@ -1,3 +1,4 @@
+import { zoneNight } from '../engine/weather-rules.mjs';
 import type { Conditions, Game, Member, Meta, RunStats, Species } from './types.ts';
 import { num, pct, rate, wilson } from './stats.ts';
 import { artUrls } from '../ui/art.tsx';
@@ -96,10 +97,12 @@ export async function drawPoster(input: PosterInput): Promise<HTMLCanvasElement>
     if (lines.length <= 3 && fits(lines, 510)) break;
   }
   lines.forEach((l, i) => text(l, 60, 262 + i * size * 0.94, `500 ${size}px ${SERIF}`));
-  const mods = modifiers(game, input.weather, conditions.phase);
+  const zone = game.bosses.find(b => b.id === conditions.bossId)?.zone;
+  const phase = zoneNight(zone) ? 'night' : 'day';
+  const mods = modifiers(game, input.weather, phase, conditions.weather === 'zone' ? zone?.weatherDamage : undefined);
   const info = [
     `${num(input.bossHp)} PS`,
-    [input.weather ? WEATHER[input.weather] : 'Sin clima', PHASE[conditions.phase].toLowerCase()].join(', '),
+    [input.weather ? WEATHER[input.weather] : 'Sin clima', PHASE[phase].toLowerCase()].join(', '),
     ...(mods ? [mods] : []),
   ];
   info.forEach((l, i) => text(l, 64, plateH - 44 - (info.length - 1 - i) * 36, `${i ? 500 : 650} 26px ${SANS}`, i === 2 ? c.soft : c.ink));

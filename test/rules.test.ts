@@ -97,14 +97,14 @@ test('Deoxys sale con una forma cada semana', () => {
 });
 
 test('gana lo mismo que el código del juego en combates reales', t => {
-  // Jugados con la build 9e78ef7b17, sin Shinydex. Ningún equipo se ha usado para ajustar el motor.
+  // Jugados con la build e2057e16bb (`npm run data:real-fights`), sin Shinydex. Ningún equipo se ha usado para ajustar el motor.
   const cases = read('fixtures/juego.json') as { boss: number; stage: number; hp: number; wins: number; n: number; team: Member[] }[];
   let sum = 0;
   for (const c of cases) {
     const at = day(c.boss, c.stage);
     assert.equal(fast.bossSheet(at).hp, c.hp);
     const p = fast.run(c.team, at, 0, 20_000, false).wins / 20_000;
-    const z = (c.wins / c.n - p) / Math.sqrt(p * (1 - p) / c.n);
+    const z = (c.wins / c.n - p) / Math.sqrt(Math.max(p * (1 - p), 1 / c.n) / c.n);
     assert.ok(Math.abs(z) < 3.5, `${c.boss}: ${c.wins} de ${c.n} en el juego, ${(p * 100).toFixed(1)} % aquí`);
     sum += z * z;
   }

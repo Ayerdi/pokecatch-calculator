@@ -1,4 +1,4 @@
-// Canonical status rules, transcribed from the game bundle (build c3fc96bd86,
+// Canonical status rules, transcribed from the game bundle (build e2057e16bb,
 // `tools/raw/app.js`). This module is the single source of truth shared by
 // `tools/sim/combat-model.mjs` (analytical ranking) and
 // `tools/sim/engine-core.mjs` (battle engine used by the Lab, the API and the
@@ -84,7 +84,7 @@ export const STATUS_IMMUNE = Object.freeze({
   burn: Object.freeze(['fire']),
   poison: Object.freeze(['poison', 'steel']),
   freeze: Object.freeze(['ice']),
-  paralysis: Object.freeze([]),
+  paralysis: Object.freeze(['electric']),
   sleep: Object.freeze([]),
   confusion: Object.freeze([]),
 });
@@ -176,11 +176,11 @@ export function isMajorStatus(status) {
 }
 
 export const STATUS_RULES_SOURCE = Object.freeze({
-  build: 'c3fc96bd86',
+  build: 'e2057e16bb',
   bundle: 'tools/raw/app.js',
   structures: Object.freeze([
     'a.STATUS caps (status 75 / damaging 30 / signature 75) + signature set',
-    'a.STATUS.canGet (one major status, confusion apart, lock cooldown)',
+    'STATUS.canGet (electric blocks paralysis, one major status, confusion apart, lock cooldown)',
     'a.STATUS.inflict (confusion keeps the major status)',
     'CONFIG.STATUS_RESIST (STEP 0.6, FLOOR 0.25, EDGE_LANDS 6, ON sleep/freeze/paralysis)',
     'CONFIG.ELITE.RESIST[tier] × progressive resistance',

@@ -2,14 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { teamIssues, type Dex } from './core/legality.ts';
 import { ownedBox } from './core/owned.ts';
 import { isAbort, SimPool } from './core/pool.ts';
-import { bestTeamMembers, decodeState, encodeState, newMember, PHASES, membersOf, padTeam, type AppState } from './core/share.ts';
+import { bestTeamMembers, decodeState, encodeState, newMember, membersOf, padTeam, type AppState } from './core/share.ts';
 import { readSave, type Box } from './core/save.ts';
 import { createSimulator } from './core/simulator.ts';
+import { openAir } from './core/sky.ts';
 import { formOfWeek, isOut, oneStage } from './core/week.ts';
 import { num, rate } from './core/stats.ts';
 import { fastOf, variantOf, withSub } from './core/subs.ts';
 import { clock, teamTime } from './core/clock.ts';
-import type { BestTeam, Boss, Conditions, Game, Member, Meta, Phase, RunStats, Slot, Sub } from './core/types.ts';
+import type { BestTeam, Boss, Conditions, Game, Member, Meta, RunStats, Slot, Sub } from './core/types.ts';
 import { Art, Types } from './ui/art.tsx';
 import type { Goal } from './core/my-team.ts';
 import { BestTeams } from './ui/BestTeams.tsx';
@@ -17,14 +18,16 @@ import { Changelog, VERSION } from './ui/Changelog.tsx';
 import { Compare, Library, Lineup, type SavedTeam } from './ui/Extras.tsx';
 import { MyPc } from './ui/MyPc.tsx';
 import { MyTeamSearch, NatureSearch, Swaps } from './ui/Search.tsx';
-import { modifiers, PHASE, PHASE_HOURS, REGION, STAGE, WEATHER, WEATHER_OPTIONS } from './ui/labels.ts';
+import { modifiers, REGION, STAGE, WEATHER, WEATHER_OPTIONS } from './ui/labels.ts';
 import { Method } from './ui/Method.tsx';
 import { BossPicker, MonPicker } from './ui/Pickers.tsx';
 import { PosterDialog } from './ui/PosterDialog.tsx';
 import { Breakdown, DEFAULT_TRIALS, ResultPanel, type Outcome } from './ui/Result.tsx';
 import { MemberEditor, Team } from './ui/Team.tsx';
 
-interface Data { game: Game; meta: Meta; best: BestTeam[]; dex: Dex }
+/** El examen contra el código del juego (`npm run data:exam`): con qué versión y qué jefes lo han aprobado. */
+interface Exam { build: string; bosses: { id: number; ok: boolean }[] }
+interface Data { game: Game; meta: Meta; best: BestTeam[]; exam: Exam; dex: Dex }
 const DEFAULT_BOSS = 73831;
 /** La versión que sirve el juego ahora mismo. Si no se puede leer, no se dice nada. */
 const liveBuild = () => fetch('https://pokecatch-online.app/boot.js')
@@ -52,8 +55,8 @@ export function Root() {
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    Promise.all([json('game.json'), json('meta.json'), json('best-teams.json')])
-      .then(([game, meta, best]) => setData({ game, meta, best: best.teams, dex: new Map(game.species.map((s: Game['species'][number]) => [s.id, s])) }))
+    Promise.all([json('game.json'), json('meta.json'), json('best-teams.json'), json('exam.json')])
+      .then(([game, meta, best, exam]) => setData({ game, meta, best: best.teams, exam, dex: new Map(game.species.map((s: Game['species'][number]) => [s.id, s])) }))
       .catch(() => setFailed(true));
   }, []);
   if (failed) return <div className="boot"><p>No se han podido cargar los datos.</p><button type="button" className="btn" onClick={() => location.reload()}>Reintentar</button></div>;
@@ -70,7 +73,7 @@ function readHash(): { route: Route; query: string } {
   return { route: PAGES.find(p => p === path) ?? 'simular', query };
 }
 
-function App({ game, meta, best, dex }: Data) {
+function App({ game, meta, best, exam, dex }: Data) {
   const sim = useMemo(() => createSimulator(game), [game]);
   const pool = useMemo(() => new SimPool(game), [game]);
   const [route, setRoute] = useState<Route>(() => readHash().route);
@@ -225,7 +228,7 @@ function App({ game, meta, best, dex }: Data) {
   /** ¿Está puesto ese equipo publicado, tal cual? */
   const isOn = (t: BestTeam) => encodeState({ conditions, team: padTeam(bestTeamMembers(t)) }, game) === key;
   const untouched = !!recommended && [recommended, fastOf(recommended)].some(isOn);
-  const usualFight = conditions.stage === 6 && conditions.weather === 'zone' && conditions.phase === 'day';
+  const usualFight = conditions.stage === 6 && conditions.weather === 'zone';
   const pickBoss = (b: Boss) => {
     setDialog(null);
     if (b.id === boss.id) return;
@@ -234,7 +237,8 @@ function App({ game, meta, best, dex }: Data) {
     if (next && (untouched || variant || team.every(m => !m))) void loadBest(goal === 'fast' ? fastOf(next) : next, 'load');
     else setConditions({ bossId: b.id, weather: 'zone', ...(oneStage(b) ? { stage: 6 } : {}) });
   };
-  const mods = modifiers(game, sheet.weather, conditions.phase);
+  const examined = !outdated && exam.build === meta.gameBuild && exam.bosses.some(b => b.id === boss.id && b.ok);
+  const mods = modifiers(game, sheet.weather, sheet.night ? 'night' : 'day', sheet.weatherDamage);
   const colors = bossSpecies.types.map(t => game.types[t].color);
   return (
     <>
@@ -297,18 +301,15 @@ function App({ game, meta, best, dex }: Data) {
                 </select>
               </label>
             )}
-            <label className="inline-field">Momento
-              <select value={conditions.phase} onChange={e => setConditions({ phase: e.target.value as Phase })}>
-                {PHASES.map(p => <option key={p} value={p}>{PHASE[p]} ({PHASE_HOURS[p]})</option>)}
-              </select>
-            </label>
             <label className="inline-field">Clima
               <select value={conditions.weather} onChange={e => setConditions({ weather: e.target.value })}>
-                <option value="zone">El de la zona ({(boss.zone.weather ? WEATHER[boss.zone.weather] : WEATHER.none).toLowerCase()})</option>
+                <option value="zone">El de la zona ({(boss.zone.weather ? WEATHER[boss.zone.weather] : openAir(boss.id) ? 'Despejado' : WEATHER.none).toLowerCase()})</option>
                 {Object.entries(WEATHER).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
               </select>
             </label>
-            <p className="mods">{mods || 'Sin cambios en el daño'}{conditions.weather !== 'zone' && '. Clima hipotético: esta zona no lo tiene.'}</p>
+            <p className="mods">{sheet.night && 'Noche en la zona · '}{mods || 'Sin cambios en el daño'}{openAir(boss.id)
+              ? '. Aquí el clima cambia cada hora: mira cuál tienes en el juego y elígelo.'
+              : conditions.weather !== 'zone' && '. Clima hipotético: esta zona no lo tiene.'}</p>
           </div>
 
           {recommended?.measured && (
@@ -345,7 +346,7 @@ function App({ game, meta, best, dex }: Data) {
               onPick={slot => setDialog({ pick: slot })} onEdit={(slot, nature) => setDialog({ edit: slot, nature })} onLibrary={() => setDialog('library')}
             />
             <ResultPanel
-              outcome={outcome} live={live} stale={stale} busy={busy} progress={progress} blocked={issues.length > 0} error={error} copied={copied}
+              examined={examined} outcome={outcome} live={live} stale={stale} busy={busy} progress={progress} blocked={issues.length > 0} error={error} copied={copied}
               onRun={n => void simulate(state, n)} onCancel={() => abort.current?.abort()} onPoster={() => setDialog('poster')} onLink={copyLink}
               onAdvice={() => setSwapRequest(n => n + 1)}
             />

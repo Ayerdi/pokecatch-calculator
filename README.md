@@ -22,7 +22,7 @@ Monta un equipo de hasta seis, elige jefe y mira cuántas veces gana. Simula el 
 
 El motor juega la pelea turno a turno con las reglas del juego. La tirada `i` usa siempre la semilla `1 + i × 104729`, así que el mismo equipo da la misma cifra y dos equipos se comparan con los mismos dados.
 
-Contra Groudon primal, de día y con sol:
+Comparaciones históricas con las reglas anteriores a v0.6.332. Los resultados de Groudon primal corresponden al equilibrado anterior.
 
 | Equipo | Referencia | Este motor, 100.000 combates |
 |---|---:|---:|
@@ -32,6 +32,18 @@ Contra Groudon primal, de día y con sol:
 Con 27 equipos más contra 17 jefes, el código del juego ganó el 48,7 % de 7.856 combates y este motor da el 48,5 %. Ninguno se desvía más de lo que permite el azar. Quince de esos equipos están en `test/fixtures/juego.json`, y `test/rules.test.ts` repite la comparación en cada cambio.
 
 Con menos de seis se probaron ocho equipos de tres, cuatro y cinco: 27,0 % en 11.829 combates con el código del juego y 26,7 % aquí. También están en ese archivo. Contra los 12 jefes que merodean o llevan módulo, 41,2 % en 8.087 combates y 41,4 % aquí.
+
+### Examen contra el juego
+
+`npm run data:exam` abre el código público de PokéCatch en Chromium y lo compara con la calculadora. Se pasa en cada versión del juego, después de importar los datos:
+
+1. **Reglas nuevas.** Compara los campos, los valores y el código de combate del juego con la última foto revisada (`scripts/official/rules.json`). Si algo ha cambiado, se para, dice qué y deja las funciones en `.official/cambios.txt`. Cuando esté revisado y pasado al motor, `-- --accept` guarda la foto nueva.
+2. **Tablas.** Especies, movimientos, tipos, inmunidades, fichas y los 75 jefes en todas sus etapas, con su clima, tienen que ser iguales.
+3. **Combates.** Dos equipos por jefe en Élite VI, elegidos para ganar entre el 30 y el 70 %, con 120 combates cada uno jugados con el juego y 4.000 con el nuestro. Compara victorias, vida que le queda al jefe y lo que pega, recibe y cae cada Pokémon. Lo que se sale se repite con 240 combates nuevos y suspende si vuelve a salirse. También mira la suma de todos, por si hay un fallo pequeño en muchos jefes.
+
+El resultado va a `public/data/exam.json` y `test/exam.test.ts` lo exige: si falta un jefe, suspende o ha cambiado el motor, los datos o la versión, no se publica. Si una versión nueva no cambia nada del combate, no hay que volver a jugar. Con 120 combates por equipo, una diferencia de dos o tres puntos en un solo jefe puede escaparse.
+
+El código del juego se guarda en `.official/`, que no está en el repositorio. No se publica ni se usa en la web.
 
 ### Dos motores, el mismo combate
 
@@ -65,7 +77,7 @@ Lo que no hace:
 
 ### Mejores equipos
 
-`npm run data:search` busca un equipo para cada uno de los 75 jefes, siempre shiny +10 %, rango 5, de día y con el clima de la zona:
+`npm run data:search` busca un equipo para cada uno de los 75 jefes, siempre shiny +10 %, rango 5, con el clima y la hora de la zona:
 
 1. Sale del mejor equipo conocido y prueba todos los cambios legales de un hueco, cada uno con sus dos naturalezas más probables. También las 20 naturalezas de cada miembro y los cambios de orden. Es una eliminatoria: los que van peor caen pronto y los buenos juegan más combates.
 2. Acepta el mejor si gana con claridad en 12.000 combates nuevos, y vuelve a empezar desde él.
@@ -90,13 +102,13 @@ El juego guarda la partida en el `localStorage` de su web, así que ninguna otra
 
 - Sin importar la partida, el Shinydex lo pones tú.
 - El intervalo cubre el azar, no un posible fallo o cambio en las reglas.
-- El juego distingue mañana, día y noche. Mañana y día pelean igual.
-- El clima de cada zona es fijo. Cambiarlo es una hipótesis.
+- El bono de noche para Fantasma y Siniestro depende de la zona o de la luna. El Campo Psíquico potencia un 10 % los ataques de tipo Psíquico.
+- Si la zona tiene clima propio, es fijo. En 20 jefes al aire libre cambia cada hora (`src/core/sky.ts`) y los equipos se miden con tiempo despejado, que es lo normal.
 - Deoxys cambia de forma cada lunes a las 00:00 UTC. La web marca la que toca con la fecha de tu equipo.
 
 ## Procedencia
 
-El motor (`src/engine/`) sale del de PokéCatch Lab, con varias reglas del juego que allí faltan (`AGENTS.md` las enumera). Los datos (`public/data/`) salen del código público del juego. `public/data/meta.json` guarda la versión del juego y el SHA-256 del motor.
+El motor (`src/engine/`) sale del de PokéCatch Lab, con las mismas reglas de daño, estados, clima y furia. Los datos (`public/data/`) salen del código público del juego. `public/data/meta.json` guarda la versión del juego y el SHA-256 del motor.
 
 Las cifras grandes de «Mejores equipos» son 10.000 combates con este motor. Los equipos salen de la búsqueda descrita arriba, que parte de los que publicó PokéCatch Lab.
 
@@ -125,6 +137,7 @@ La web lee la versión que sirve el juego y avisa si va por delante de `meta.jso
 
 ```bash
 npm run data:import -- /ruta/a/pokecacth --version=v0.6.311 --build=3d4b31f6fd
+npm run data:exam                    # combates contra el código del juego; se puede cortar y reanudar
 npm run data:search -- --workers=6   # busca los equipos; se puede cortar y reanudar
 npm run data:search -- --goal=fast --workers=6   # lo mismo, pero el que menos tiempo cuesta por victoria
 npm run data:search -- --goal=short --workers=6  # el más rápido con cinco o cuatro, si pierde menos de medio punto

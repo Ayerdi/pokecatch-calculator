@@ -4,7 +4,7 @@ import type { Game, Nature, Phase, StatKey } from '../core/types.ts';
 
 export const WEATHER: Record<string, string> = {
   none: 'Sin clima', sun: 'Sol', rain: 'Lluvia', storm: 'Tormenta', snow: 'Nieve', blizzard: 'Ventisca',
-  fog: 'Niebla', gale: 'Vendaval', ash: 'Ceniza', breeze: 'Brisa', sand: 'Arena',
+  fog: 'Niebla', gale: 'Vendaval', ash: 'Ceniza', breeze: 'Brisa', sand: 'Arena', psyche: 'Campo Psíquico',
 };
 export const WEATHER_OPTIONS = ['zone', ...Object.keys(WEATHER)];
 export const PHASE: Record<Phase, string> = { morning: 'Mañana', day: 'Día', night: 'Noche' };
@@ -23,8 +23,8 @@ export const natureSpoken = (n: Nature | null) => (n ? `${raises(n).length ? `su
 export const REGION: Record<string, string> = { kanto: 'Kanto', johto: 'Johto', hoenn: 'Hoenn', sinnoh: 'Sinnoh', unova: 'Teselia', kalos: 'Kalos' };
 
 /** «Fuego ×1,1 · Agua ×0,9», o vacío si el clima no toca el daño. */
-export function modifiers(game: Game, weather: string | null, phase: Phase): string {
-  const total: Record<string, number> = { ...(weather ? WEATHER_DAMAGE[weather] : {}) };
+export function modifiers(game: Game, weather: string | null, phase: Phase, weatherDamage?: Record<string, number>): string {
+  const total: Record<string, number> = { ...(weatherDamage ?? (weather ? WEATHER_DAMAGE[weather] : {})) };
   if (phase === 'night') for (const [k, v] of Object.entries(NIGHT_DAMAGE)) total[k] = (total[k] ?? 1) * v;
   return Object.entries(total).map(([k, v]) => `${game.types[k].name} ×${v.toLocaleString('es-ES', { maximumFractionDigits: 2 })}`).join(' · ');
 }

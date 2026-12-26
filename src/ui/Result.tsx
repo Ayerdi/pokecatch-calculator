@@ -9,9 +9,11 @@ export interface Outcome { team: Member[]; conditions: Conditions; run: RunStats
 export const DEFAULT_TRIALS = 10000;
 export const TRIALS = [1000, DEFAULT_TRIALS, 100000];
 
-export function ResultPanel({ outcome, live, stale, busy, progress, blocked, error, onRun, onCancel, onPoster, onLink, onAdvice, copied }: {
+export function ResultPanel({ outcome, live, stale, busy, progress, blocked, error, onRun, onCancel, onPoster, onLink, onAdvice, copied, examined }: {
   outcome: Outcome | null; live: RunStats | null; stale: boolean; busy: boolean; progress: number; blocked: boolean; error: string | null;
   onRun: (n: number) => void; onCancel: () => void; onPoster: () => void; onLink: () => void; onAdvice: () => void; copied: boolean;
+  /** ¿Ha aprobado este jefe el examen contra el código del juego, con la versión que se juega ahora? */
+  examined: boolean;
 }) {
   const run = live ?? outcome?.run ?? null;
   const ci = run?.trials ? wilson(run.wins, run.trials) : null;
@@ -27,6 +29,7 @@ export function ResultPanel({ outcome, live, stale, busy, progress, blocked, err
         <p className="ci">
           {ci && run ? <>Entre {rate(ci.low)} y {rate(ci.high)} (IC95), {num(run.trials)} combates</> : 'Completa el equipo y simula.'}
         </p>
+        {!examined && <p className="hint hint-warn">Cifra sin comprobar: aún no hemos comparado a este jefe con la versión actual del juego.</p>}
         <Marks run={run} />
         {t && (
           <ul className="legend">

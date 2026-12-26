@@ -2,6 +2,16 @@
 
 Lo que cambia para quien usa la calculadora. La web enseña este mismo archivo en «Novedades».
 
+## 1.21 · 26 de diciembre de 2026
+
+- **PokéCatch v0.6.332:** cambian las ocho incursiones Mega y cinco zonas de Élite. Mega Mawile y Mega Medicham ganan Ataque. Brecha Negra ya puede dormir y aparece Cerco Dimensión.
+- **Equipos nuevos:** he vuelto a buscar los 75 con las reglas del parche, y también los rápidos y los sustitutos. En 29 jefes cambia el más seguro. Contra Groudon primal ahora es Meganium, Lapras, Kyogre, Mega Slowbro, Mantine y Walrein.
+- **Noche y clima:** el bono nocturno depende de la zona, aunque juegues de día. Las dos formas Mega de Mewtwo combaten en Campo Psíquico. Cada incursión tiene sus propias resistencias. Por ejemplo, contra Groudon primal el Agua hace la mitad de daño.
+- Los Pokémon de tipo Eléctrico son inmunes a la parálisis.
+- **Pokédex:** ya puedes elegir a Pikachu Navideño.
+- **Comprobado con el juego:** antes de publicar, los 75 jefes pasan un examen con combates jugados con el código de PokéCatch. Si uno no cuadra, no se publica. Si el juego se actualiza después, verás «Cifra sin comprobar» junto al porcentaje.
+- **Clima que cambia:** en 20 jefes al aire libre, como Mew, Ho-Oh o Zekrom, el clima cambia cada hora y la web decía que no había. Los porcentajes son con tiempo despejado. Si tienes otro, elígelo.
+
 ## 1.20 · 24 de diciembre de 2026
 
 - **Con cinco basta:** en «Más rápido» ya salen equipos de menos de seis. He buscado desde cero equipos de cinco y de cuatro contra los 75 jefes en Élite VI. En diez se gana tiempo yendo con cinco: Raikou, Regirock, Jirachi, Uxie, Mesprit, Victini, Shaymin y tres formas de Deoxys. Ahorras entre 1 y 7 segundos por victoria y te evitas subir a uno. Con cuatro no compensa en ninguno.

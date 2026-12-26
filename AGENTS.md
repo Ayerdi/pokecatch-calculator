@@ -23,6 +23,8 @@ El método y el proceso de búsqueda están en `README.md`. Aquí va lo que hay 
 4. **No escribas a mano `public/data/*.json`.** Salen de los scripts `data:*`. Si cambian el motor o `game.json`, las mediciones y búsquedas anteriores ya no valen.
 5. **La partida del jugador es privada.** No se envía a ningún sitio ni se escribe en ella. Solo se guardan especie, nivel, brillo, rango, naturaleza, vetos y Shinydex. No subas partidas reales: `test/fixtures/partida.json` es inventada.
 6. **No inventes cifras.** Si un equipo no se ha medido, no lleva porcentaje. «El mejor» es el mejor encontrado, y la web lo dice así.
+7. **Sin examen no se publica.** Tras importar datos o tocar el motor, `npm run data:exam` juega contra los 75 jefes con el código del juego. `test/exam.test.ts` bloquea la publicación si no está al día. No edites `exam.json` ni `rules.json` a mano. Si se para por reglas nuevas, lee `.official/cambios.txt`, pásalas a los dos motores y solo entonces usa `--accept`.
+8. **El código del juego no sale de `.official/`.** Ni al repositorio ni a la web.
 
 ## Dónde está cada cosa
 
@@ -37,6 +39,8 @@ El método y el proceso de búsqueda están en `README.md`. Aquí va lo que hay 
 | Qué equipos son legales | `src/core/legality.ts` |
 | Enlaces para compartir | `src/core/share.ts` |
 | Estado, rutas y lo que se guarda en el navegador (`pcc.*`) | `src/App.tsx` |
+| Examen contra el código del juego | `scripts/official/`, `test/exam.test.ts` |
+| Zonas donde el clima cambia cada hora | `src/core/sky.ts` |
 | Pantallas y nombres visibles | `src/ui/`, `src/ui/labels.ts` |
 | Colores, tipografía y tema oscuro | variables al principio de `src/styles.css` |
 
@@ -49,6 +53,8 @@ El método y el proceso de búsqueda están en `README.md`. Aquí va lo que hay 
 - **La cifra que se promete es la que sale al aplicar.** La ronda final de cada búsqueda usa las mismas 10.000 tiradas que «Simular 10.000».
 - **Las naturalezas pueden estar a medias.** `Nature.levels` solo existe si no están al máximo. Compáralas con `sameNature`.
 - **Un `Member` sin `level` es de nivel 100.** Diez niveles de menos en uno solo pueden bajar un equipo del 54 % al 12 %: no pierdas ese campo al copiar equipos.
+- **Un jefe sin `weather` no siempre está sin clima.** Si la zona es al aire libre, el juego le pone el de esa hora. Medimos con tiempo despejado.
+- **Las fichas del juego cambian fuera de la zona de un jefe:** ahí suma un 10 % de PS (`HP_BOOST`). Compáralas como en combate.
 - **Deoxys son cuatro jefes** (`Boss.weekly`), y `src/core/week.ts` dice cuál toca. El juego cuenta las semanas desde el lunes a las 00:00 UTC.
 - **Hay formas que solo cambian de aspecto.** `looks()` dice si dos pelean igual.
 - **Los enlaces antiguos tienen que seguir abriendo.** Si amplías el formato, añade; no cambies lo que ya significa algo.
